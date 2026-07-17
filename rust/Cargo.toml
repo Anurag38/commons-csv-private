@@ -1,0 +1,10 @@
+[package]
+name = "commons_csv"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "commons_csv"
+path = "src/lib.rs"
+
+[dependencies]
