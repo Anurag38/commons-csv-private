@@ -149,7 +149,7 @@ impl<R: io::Read> ExtendedBufferedReader<R> {
         if self.peek()? == EOF {
             return Ok(None);
         }
-        let mut buf = String::new();
+        let mut buf = String::with_capacity(128);
         loop {
             let current = self.read()?;
             if current == CR as i32 {

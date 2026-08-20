@@ -210,16 +210,20 @@ impl<R: io::Read> CsvParser<R> {
             for (i, val) in record.iter().enumerate() {
                 let header: &str = val.as_deref().unwrap_or("");
                 let blank = header.trim().is_empty();
-                if blank && !allow_missing {
+                let blank_allowed = allow_missing
+                    || dup_mode == DuplicateHeaderMode::AllowEmpty
+                    || dup_mode == DuplicateHeaderMode::AllowAll;
+                if blank && !blank_allowed {
                     return Err(CsvError::Message(format!(
                         "A header name is missing in {:?}",
                         record
                     )));
                 }
+                let name = header.to_string();
                 let key = if ignore_header_case {
-                    header.to_lowercase()
+                    name.to_lowercase()
                 } else {
-                    header.to_string()
+                    name.clone()
                 };
                 let contains_header = if blank {
                     observed_missing
@@ -242,7 +246,7 @@ impl<R: io::Read> CsvParser<R> {
                 // Java puts null headers into the map too; blank is not null, but we skip them
                 // from header_names per Java (headerNames.add only when header != null).
                 hm.insert(key, i);
-                header_names.push(header.to_string());
+                header_names.push(name);
             }
         }
 
