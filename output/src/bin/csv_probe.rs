@@ -124,6 +124,12 @@ fn build_format(fmt_val: &Value) -> Result<CsvFormat, String> {
     if let Some(v) = fmt_val.get("autoFlush").and_then(|v| v.as_bool()) {
         builder = builder.set_auto_flush(v);
     }
+    if let Some(v) = fmt_val.get("lenientEof").and_then(|v| v.as_bool()) {
+        builder = builder.set_lenient_eof(v);
+    }
+    if let Some(v) = fmt_val.get("trailingData").and_then(|v| v.as_bool()) {
+        builder = builder.set_trailing_data(v);
+    }
 
     builder.build().map_err(|e| format!("{:?}", e))
 }
@@ -174,7 +180,7 @@ fn op_parse(req: &Value) -> Value {
         )
     };
 
-    json!({"records": records, "headers": headers})
+    json!({"ok": true, "records": records, "headers": headers})
 }
 
 fn op_format_record(req: &Value) -> Value {

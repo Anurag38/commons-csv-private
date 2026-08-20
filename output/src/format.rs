@@ -328,11 +328,19 @@ impl CsvFormat {
 
     // ── Value formatting ────────────────────────────────────────────────────
 
-    /// Format a list of values into a CSV record string (without the record separator).
+    /// Format a list of values into a CSV record string (including trailing delimiter and record separator).
     pub fn format_record(&self, values: &[Option<&str>]) -> Result<String, CsvError> {
         let mut out = String::new();
         for (i, v) in values.iter().enumerate() {
             self.print_value(*v, &mut out, i == 0)?;
+        }
+        if self.trailing_delimiter {
+            out.push_str(&self.delimiter);
+        }
+        if let Some(ref rs) = self.record_separator {
+            if !rs.is_empty() {
+                out.push_str(rs);
+            }
         }
         Ok(out)
     }
