@@ -314,6 +314,18 @@ impl CsvFormat {
         self.max_rows > 0
     }
 
+    pub fn use_row(&self, row_number: i64) -> bool {
+        !self.use_max_rows() || row_number <= self.max_rows
+    }
+
+    /// Create a minimal format with the given single-char delimiter.
+    pub fn new_format(delimiter: char) -> CsvFormat {
+        CsvFormatBuilder::create()
+            .set_delimiter_char(delimiter)
+            .get()
+            .unwrap()
+    }
+
     // ── Value formatting ────────────────────────────────────────────────────
 
     /// Format a list of values into a CSV record string (without the record separator).
@@ -381,6 +393,7 @@ impl CsvFormat {
     // ── Internal: escape-based printing ─────────────────────────────────────
 
     fn print_with_escapes(&self, charseq: &str, out: &mut String) -> Result<(), CsvError> {
+        out.reserve(charseq.len() + 4);
         let delim_chars: Vec<char> = self.delimiter.chars().collect();
         let delim_len = delim_chars.len();
         let escape = self.escape_character.unwrap_or('\0');
@@ -436,6 +449,7 @@ impl CsvFormat {
         out: &mut String,
         new_record: bool,
     ) -> Result<(), CsvError> {
+        out.reserve(charseq.len() + 2);
         let len = charseq.chars().count();
         let chars: Vec<char> = charseq.chars().collect();
         let delim_chars: Vec<char> = self.delimiter.chars().collect();
@@ -452,10 +466,8 @@ impl CsvFormat {
         let mut do_quote = match quote_mode {
             QuoteMode::All | QuoteMode::AllNonNull => true,
             QuoteMode::NonNumeric => {
-                // object is None means null (already handled), otherwise check if numeric
-                // We treat None as null=quoted by AllNonNull logic, but here object is Some
-                // (non-null) since we only call this for Some. Always quote non-number strings.
-                true
+                // Quote only if the value cannot be parsed as a number (Double.parseDouble parity)
+                charseq.parse::<f64>().is_err()
             }
             QuoteMode::None => {
                 self.print_with_escapes(charseq, out)?;
@@ -679,21 +691,31 @@ impl CsvFormatBuilder {
     // ── Setters ─────────────────────────────────────────────────────────────
 
     pub fn set_delimiter(mut self, delimiter: impl Into<String>) -> Self {
-        self.delimiter = delimiter.into();
+        let s: String = delimiter.into();
+        assert!(!s.is_empty(), "Delimiter must not be empty");
+        assert!(!s.contains(CR) && !s.contains(LF), "Delimiter must not contain CR or LF");
+        self.delimiter = s;
         self
     }
 
     pub fn set_delimiter_char(mut self, c: char) -> Self {
+        assert!(c != CR && c != LF, "Delimiter must not contain CR or LF");
         self.delimiter = c.to_string();
         self
     }
 
     pub fn set_quote(mut self, q: Option<char>) -> Self {
+        if let Some(c) = q {
+            assert!(c != CR && c != LF, "Quote character must not be CR or LF");
+        }
         self.quote_character = q;
         self
     }
 
     pub fn set_escape(mut self, e: Option<char>) -> Self {
+        if let Some(c) = e {
+            assert!(c != CR && c != LF, "Escape character must not be CR or LF");
+        }
         self.escape_character = e;
         self
     }
@@ -724,7 +746,20 @@ impl CsvFormatBuilder {
     }
 
     pub fn set_comment_marker(mut self, c: Option<char>) -> Self {
+        if let Some(ch) = c {
+            assert!(ch != CR && ch != LF, "Comment marker must not be CR or LF");
+        }
         self.comment_marker = c;
+        self
+    }
+
+    /// Maps `true` → `DuplicateHeaderMode::AllowAll`, `false` → `DuplicateHeaderMode::AllowEmpty`.
+    pub fn set_allow_duplicate_header_names(mut self, allow: bool) -> Self {
+        self.duplicate_header_mode = if allow {
+            DuplicateHeaderMode::AllowAll
+        } else {
+            DuplicateHeaderMode::AllowEmpty
+        };
         self
     }
 
@@ -923,6 +958,26 @@ impl CsvFormat {
 
 // ─── PartialEq ───────────────────────────────────────────────────────────────
 
+impl std::fmt::Display for CsvFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "CsvFormat[delimiter={:?}", self.delimiter)?;
+        if let Some(q) = self.quote_character { write!(f, ", quote={:?}", q)?; }
+        if let Some(e) = self.escape_character { write!(f, ", escape={:?}", e)?; }
+        if let Some(cm) = self.comment_marker { write!(f, ", commentMarker={:?}", cm)?; }
+        if let Some(m) = self.quote_mode { write!(f, ", quoteMode={:?}", m)?; }
+        if let Some(rs) = &self.record_separator { write!(f, ", recordSeparator={:?}", rs)?; }
+        if let Some(ns) = &self.null_string { write!(f, ", nullString={:?}", ns)?; }
+        write!(f, ", ignoreEmptyLines={}", self.ignore_empty_lines)?;
+        write!(f, ", ignoreSurroundingSpaces={}", self.ignore_surrounding_spaces)?;
+        write!(f, ", ignoreHeaderCase={}", self.ignore_header_case)?;
+        write!(f, ", trim={}", self.trim)?;
+        write!(f, ", skipHeaderRecord={}", self.skip_header_record)?;
+        write!(f, ", allowMissingColumnNames={}", self.allow_missing_column_names)?;
+        write!(f, ", trailingDelimiter={}", self.trailing_delimiter)?;
+        write!(f, "]")
+    }
+}
+
 impl PartialEq for CsvFormat {
     fn eq(&self, other: &Self) -> bool {
         self.allow_missing_column_names == other.allow_missing_column_names
@@ -947,5 +1002,63 @@ impl PartialEq for CsvFormat {
             && self.trailing_data == other.trailing_data
             && self.trailing_delimiter == other.trailing_delimiter
             && self.trim == other.trim
+    }
+}
+
+// ─── Predefined enum ─────────────────────────────────────────────────────────
+
+/// Mirrors Java's `CSVFormat.Predefined` enum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Predefined {
+    Default,
+    Excel,
+    InformixUnload,
+    InformixUnloadCsv,
+    MongoDbCsv,
+    MongoDbTsv,
+    MySql,
+    Oracle,
+    PostgreSqlCsv,
+    PostgreSqlText,
+    Rfc4180,
+    Tdf,
+}
+
+impl Predefined {
+    /// Returns the `CsvFormat` for this predefined variant.
+    pub fn get_format(&self) -> CsvFormat {
+        match self {
+            Predefined::Default => CsvFormat::default_format(),
+            Predefined::Excel => CsvFormat::excel(),
+            Predefined::InformixUnload => CsvFormat::informix_unload(),
+            Predefined::InformixUnloadCsv => CsvFormat::informix_unload_csv(),
+            Predefined::MongoDbCsv => CsvFormat::mongodb_csv(),
+            Predefined::MongoDbTsv => CsvFormat::mongodb_tsv(),
+            Predefined::MySql => CsvFormat::mysql(),
+            Predefined::Oracle => CsvFormat::oracle(),
+            Predefined::PostgreSqlCsv => CsvFormat::postgresql_csv(),
+            Predefined::PostgreSqlText => CsvFormat::postgresql_text(),
+            Predefined::Rfc4180 => CsvFormat::rfc4180(),
+            Predefined::Tdf => CsvFormat::tdf(),
+        }
+    }
+}
+
+/// Look up a `Predefined` variant by its Java enum name (case-insensitive).
+pub fn value_of(name: &str) -> Option<Predefined> {
+    match name.to_uppercase().as_str() {
+        "DEFAULT" => Some(Predefined::Default),
+        "EXCEL" => Some(Predefined::Excel),
+        "INFORMIX_UNLOAD" => Some(Predefined::InformixUnload),
+        "INFORMIX_UNLOAD_CSV" => Some(Predefined::InformixUnloadCsv),
+        "MONGODB_CSV" => Some(Predefined::MongoDbCsv),
+        "MONGODB_TSV" => Some(Predefined::MongoDbTsv),
+        "MYSQL" => Some(Predefined::MySql),
+        "ORACLE" => Some(Predefined::Oracle),
+        "POSTGRESQL_CSV" => Some(Predefined::PostgreSqlCsv),
+        "POSTGRESQL_TEXT" => Some(Predefined::PostgreSqlText),
+        "RFC4180" => Some(Predefined::Rfc4180),
+        "TDF" => Some(Predefined::Tdf),
+        _ => None,
     }
 }
