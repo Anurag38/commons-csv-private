@@ -2,6 +2,13 @@ use crate::duplicate_header_mode::DuplicateHeaderMode;
 use crate::error::{CsvError, CsvResult};
 use crate::quote_mode::QuoteMode;
 
+pub mod builder;
+pub mod predefined;
+pub mod print;
+
+pub use builder::CsvFormatBuilder;
+pub use predefined::*;
+
 /// Specifies the format of a CSV file for parsing and printing.
 /// Ported from CSVFormat.java.
 #[derive(Debug, Clone)]
@@ -24,25 +31,32 @@ pub struct CsvFormat {
     pub(crate) trailing_data: bool,
     pub(crate) lenient_eof: bool,
     pub(crate) allow_missing_column_names: bool,
-    pub(crate) duplicate_header_mode: DuplicateHeaderMode,
+    /// None = Java null (bare builder); Some(mode) = explicitly set
+    pub(crate) duplicate_header_mode: Option<DuplicateHeaderMode>,
     pub(crate) auto_flush: bool,
     pub(crate) max_rows: i64,
-    // Pre-computed quoted null string representation
+    /// Pre-computed quoted null string: `quote + null_string + quote`
     pub(crate) quoted_null_string: Option<String>,
 }
 
 impl CsvFormat {
-    /// Create a new builder with default settings.
-    pub fn builder() -> CsvFormatBuilder {
-        CsvFormatBuilder::new()
+    /// Create a builder pre-populated from this format (Builder.create(csvFormat))
+    pub fn builder(&self) -> CsvFormatBuilder {
+        CsvFormatBuilder::from_format(self)
     }
 
-    /// Create a new format with the given single-char delimiter and all other settings at their defaults.
+    /// Create a new format with the given single-char delimiter and ALL other fields null/false.
+    /// Matches Java: `new CSVFormat(new Builder().setDelimiter(delimiter))`
     pub fn new_format(delimiter: char) -> Self {
-        CsvFormatBuilder::new()
+        CsvFormatBuilder::new_bare()
             .set_delimiter_char(delimiter)
             .build()
             .expect("new_format always succeeds")
+    }
+
+    /// Returns true if the given character is a line break (CR or LF).
+    pub fn is_line_break(c: char) -> bool {
+        c == '\n' || c == '\r'
     }
 
     // --- getters ---
@@ -55,7 +69,19 @@ impl CsvFormat {
         &self.delimiter
     }
 
+    pub fn get_delimiter_string(&self) -> &str {
+        &self.delimiter
+    }
+
+    pub fn get_delimiter_char_array(&self) -> Vec<char> {
+        self.delimiter.chars().collect()
+    }
+
     pub fn quote_character(&self) -> Option<char> {
+        self.quote_character
+    }
+
+    pub fn get_quote_character(&self) -> Option<char> {
         self.quote_character
     }
 
@@ -67,8 +93,20 @@ impl CsvFormat {
         self.quote_mode
     }
 
+    pub fn get_quote_mode(&self) -> Option<QuoteMode> {
+        self.quote_mode
+    }
+
     pub fn escape_character(&self) -> Option<char> {
         self.escape_character
+    }
+
+    pub fn get_escape_character(&self) -> Option<char> {
+        self.escape_character
+    }
+
+    pub fn get_escape_char(&self) -> char {
+        self.escape_character.unwrap_or('\0')
     }
 
     pub fn is_escape_character_set(&self) -> bool {
@@ -76,6 +114,10 @@ impl CsvFormat {
     }
 
     pub fn comment_marker(&self) -> Option<char> {
+        self.comment_marker
+    }
+
+    pub fn get_comment_marker(&self) -> Option<char> {
         self.comment_marker
     }
 
@@ -87,7 +129,15 @@ impl CsvFormat {
         self.record_separator.as_deref()
     }
 
+    pub fn get_record_separator(&self) -> Option<&str> {
+        self.record_separator.as_deref()
+    }
+
     pub fn null_string(&self) -> Option<&str> {
+        self.null_string.as_deref()
+    }
+
+    pub fn get_null_string(&self) -> Option<&str> {
         self.null_string.as_deref()
     }
 
@@ -107,7 +157,15 @@ impl CsvFormat {
         self.skip_header_record
     }
 
+    pub fn get_skip_header_record(&self) -> bool {
+        self.skip_header_record
+    }
+
     pub fn ignore_empty_lines(&self) -> bool {
+        self.ignore_empty_lines
+    }
+
+    pub fn get_ignore_empty_lines(&self) -> bool {
         self.ignore_empty_lines
     }
 
@@ -115,7 +173,15 @@ impl CsvFormat {
         self.ignore_surrounding_spaces
     }
 
+    pub fn get_ignore_surrounding_spaces(&self) -> bool {
+        self.ignore_surrounding_spaces
+    }
+
     pub fn ignore_header_case(&self) -> bool {
+        self.ignore_header_case
+    }
+
+    pub fn get_ignore_header_case(&self) -> bool {
         self.ignore_header_case
     }
 
@@ -123,7 +189,15 @@ impl CsvFormat {
         self.trim
     }
 
+    pub fn get_trim(&self) -> bool {
+        self.trim
+    }
+
     pub fn trailing_delimiter(&self) -> bool {
+        self.trailing_delimiter
+    }
+
+    pub fn get_trailing_delimiter(&self) -> bool {
         self.trailing_delimiter
     }
 
@@ -131,7 +205,15 @@ impl CsvFormat {
         self.trailing_data
     }
 
+    pub fn get_trailing_data(&self) -> bool {
+        self.trailing_data
+    }
+
     pub fn lenient_eof(&self) -> bool {
+        self.lenient_eof
+    }
+
+    pub fn get_lenient_eof(&self) -> bool {
         self.lenient_eof
     }
 
@@ -139,12 +221,17 @@ impl CsvFormat {
         self.allow_missing_column_names
     }
 
-    pub fn duplicate_header_mode(&self) -> DuplicateHeaderMode {
+    pub fn get_allow_missing_column_names(&self) -> bool {
+        self.allow_missing_column_names
+    }
+
+    /// Returns the duplicate header mode (Option: None means bare-builder/null).
+    pub fn duplicate_header_mode(&self) -> Option<DuplicateHeaderMode> {
         self.duplicate_header_mode
     }
 
     pub fn get_allow_duplicate_header_names(&self) -> bool {
-        self.duplicate_header_mode == DuplicateHeaderMode::ALLOW_ALL
+        self.duplicate_header_mode == Some(DuplicateHeaderMode::ALLOW_ALL)
     }
 
     pub fn auto_flush(&self) -> bool {
@@ -155,224 +242,153 @@ impl CsvFormat {
         self.max_rows
     }
 
+    pub fn get_max_rows(&self) -> i64 {
+        self.max_rows
+    }
+
     pub fn quoted_null_string(&self) -> Option<&str> {
         self.quoted_null_string.as_deref()
     }
 
-    /// Validate the format, returning an error if any setting is inconsistent.
-    pub fn validate(&self) -> CsvResult<()> {
-        unimplemented!("validate — implemented by t-format")
+    pub fn use_max_rows(&self) -> bool {
+        self.max_rows > 0
     }
 
-    /// Returns true if the given character is a line break (CR or LF).
-    pub fn is_line_break(c: char) -> bool {
-        c == '\n' || c == '\r'
+    pub fn use_row(&self, row_num: i64) -> bool {
+        !self.use_max_rows() || row_num <= self.max_rows
     }
-}
 
-/// Builder for `CsvFormat`.
-#[derive(Debug, Clone)]
-pub struct CsvFormatBuilder {
-    inner: CsvFormat,
-}
-
-impl CsvFormatBuilder {
-    pub fn new() -> Self {
-        use crate::constants;
-        CsvFormatBuilder {
-            inner: CsvFormat {
-                delimiter: constants::COMMA.to_string(),
-                quote_character: Some(constants::DOUBLE_QUOTE_CHAR),
-                quote_mode: None,
-                escape_character: None,
-                comment_marker: None,
-                record_separator: Some(constants::CRLF.to_string()),
-                null_string: None,
-                header: None,
-                header_comments: None,
-                skip_header_record: false,
-                ignore_empty_lines: true,
-                ignore_surrounding_spaces: false,
-                ignore_header_case: false,
-                trim: false,
-                trailing_delimiter: false,
-                trailing_data: false,
-                lenient_eof: false,
-                allow_missing_column_names: false,
-                duplicate_header_mode: DuplicateHeaderMode::ALLOW_ALL,
-                auto_flush: false,
-                max_rows: 0,
-                quoted_null_string: None,
-            },
+    /// Trim a string the Java way: strip chars <= U+0020 from both ends.
+    pub fn trim_str(value: &str) -> &str {
+        let bytes = value.as_bytes();
+        let start = bytes.iter().position(|&b| b > b' ').unwrap_or(bytes.len());
+        let end = bytes.iter().rposition(|&b| b > b' ').map(|i| i + 1).unwrap_or(0);
+        if start >= end {
+            ""
+        } else {
+            &value[start..end]
         }
     }
 
-    /// Create a builder pre-populated from an existing format.
-    pub fn from_format(fmt: &CsvFormat) -> Self {
-        CsvFormatBuilder { inner: fmt.clone() }
-    }
-
-    pub fn build(self) -> CsvResult<CsvFormat> {
-        Ok(self.inner)
-    }
-
-    pub fn set_delimiter_char(mut self, delimiter: char) -> Self {
-        self.inner.delimiter = delimiter.to_string();
-        self
-    }
-
-    pub fn set_delimiter(mut self, delimiter: &str) -> Self {
-        self.inner.delimiter = delimiter.to_string();
-        self
-    }
-
-    pub fn set_quote(mut self, quote: Option<char>) -> Self {
-        self.inner.quote_character = quote;
-        self
-    }
-
-    pub fn set_quote_char(mut self, quote: char) -> Self {
-        self.inner.quote_character = Some(quote);
-        self
-    }
-
-    pub fn set_quote_mode(mut self, mode: Option<QuoteMode>) -> Self {
-        self.inner.quote_mode = mode;
-        self
-    }
-
-    pub fn set_escape(mut self, escape: Option<char>) -> Self {
-        self.inner.escape_character = escape;
-        self
-    }
-
-    pub fn set_escape_char(mut self, escape: char) -> Self {
-        self.inner.escape_character = Some(escape);
-        self
-    }
-
-    pub fn set_comment_marker(mut self, marker: Option<char>) -> Self {
-        self.inner.comment_marker = marker;
-        self
-    }
-
-    pub fn set_comment_marker_char(mut self, marker: char) -> Self {
-        self.inner.comment_marker = Some(marker);
-        self
-    }
-
-    pub fn set_record_separator(mut self, sep: Option<&str>) -> Self {
-        self.inner.record_separator = sep.map(|s| s.to_string());
-        self
-    }
-
-    pub fn set_record_separator_str(mut self, sep: &str) -> Self {
-        self.inner.record_separator = Some(sep.to_string());
-        self
-    }
-
-    pub fn set_record_separator_char(mut self, sep: char) -> Self {
-        self.inner.record_separator = Some(sep.to_string());
-        self
-    }
-
-    pub fn set_null_string(mut self, null_string: Option<&str>) -> Self {
-        self.inner.null_string = null_string.map(|s| s.to_string());
-        self
-    }
-
-    pub fn set_null_string_str(mut self, null_string: &str) -> Self {
-        self.inner.null_string = Some(null_string.to_string());
-        self
-    }
-
-    pub fn set_header(mut self, header: Option<Vec<String>>) -> Self {
-        self.inner.header = header;
-        self
-    }
-
-    pub fn set_header_vec(mut self, header: Vec<String>) -> Self {
-        self.inner.header = Some(header);
-        self
-    }
-
-    pub fn set_header_comments(mut self, comments: Option<Vec<String>>) -> Self {
-        self.inner.header_comments = comments;
-        self
-    }
-
-    pub fn set_skip_header_record(mut self, skip: bool) -> Self {
-        self.inner.skip_header_record = skip;
-        self
-    }
-
-    pub fn set_ignore_empty_lines(mut self, ignore: bool) -> Self {
-        self.inner.ignore_empty_lines = ignore;
-        self
-    }
-
-    pub fn set_ignore_surrounding_spaces(mut self, ignore: bool) -> Self {
-        self.inner.ignore_surrounding_spaces = ignore;
-        self
-    }
-
-    pub fn set_ignore_header_case(mut self, ignore: bool) -> Self {
-        self.inner.ignore_header_case = ignore;
-        self
-    }
-
-    pub fn set_trim(mut self, trim: bool) -> Self {
-        self.inner.trim = trim;
-        self
-    }
-
-    pub fn set_trailing_delimiter(mut self, trailing: bool) -> Self {
-        self.inner.trailing_delimiter = trailing;
-        self
-    }
-
-    pub fn set_trailing_data(mut self, trailing: bool) -> Self {
-        self.inner.trailing_data = trailing;
-        self
-    }
-
-    pub fn set_lenient_eof(mut self, lenient: bool) -> Self {
-        self.inner.lenient_eof = lenient;
-        self
-    }
-
-    pub fn set_allow_missing_column_names(mut self, allow: bool) -> Self {
-        self.inner.allow_missing_column_names = allow;
-        self
-    }
-
-    pub fn set_duplicate_header_mode(mut self, mode: DuplicateHeaderMode) -> Self {
-        self.inner.duplicate_header_mode = mode;
-        self
-    }
-
-    pub fn set_allow_duplicate_header_names(mut self, allow: bool) -> Self {
-        self.inner.duplicate_header_mode = if allow {
-            DuplicateHeaderMode::ALLOW_ALL
+    /// Trim method that matches Java String.trim() semantics (strips <= U+0020).
+    pub fn trim_value<'a>(&self, value: &'a str) -> &'a str {
+        if self.trim {
+            Self::trim_str(value)
         } else {
-            DuplicateHeaderMode::ALLOW_EMPTY
-        };
-        self
+            value
+        }
     }
 
-    pub fn set_auto_flush(mut self, auto_flush: bool) -> Self {
-        self.inner.auto_flush = auto_flush;
-        self
-    }
-
-    pub fn set_max_rows(mut self, max_rows: i64) -> Self {
-        self.inner.max_rows = max_rows;
-        self
-    }
-}
-
-impl Default for CsvFormatBuilder {
-    fn default() -> Self {
-        CsvFormatBuilder::new()
+    /// Validate the format, returning an error if any setting is inconsistent.
+    /// Ported from CSVFormat.validate().
+    pub fn validate(&self) -> CsvResult<()> {
+        fn contains(s: &str, c: char) -> bool {
+            s.contains(c)
+        }
+        if let Some(q) = self.quote_character {
+            if contains(&self.delimiter, q) {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The quoteChar character and the delimiter cannot be the same ('{}')",
+                    q
+                )));
+            }
+        }
+        if let Some(e) = self.escape_character {
+            if contains(&self.delimiter, e) {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The escape character and the delimiter cannot be the same ('{}')",
+                    e
+                )));
+            }
+        }
+        if let Some(cm) = self.comment_marker {
+            if contains(&self.delimiter, cm) {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start character and the delimiter cannot be the same ('{}')",
+                    cm
+                )));
+            }
+        }
+        if let (Some(q), Some(cm)) = (self.quote_character, self.comment_marker) {
+            if q == cm {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start character and the quoteChar cannot be the same ('{}')",
+                    cm
+                )));
+            }
+        }
+        if let (Some(e), Some(cm)) = (self.escape_character, self.comment_marker) {
+            if e == cm {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start and the escape character cannot be the same ('{}')",
+                    cm
+                )));
+            }
+        }
+        if self.escape_character.is_none() && self.quote_mode == Some(QuoteMode::NONE) {
+            return Err(CsvError::IllegalArgument(
+                "Quote mode set to NONE but no escape character is set".to_string(),
+            ));
+        }
+        // Delimiter cannot be empty
+        if self.delimiter.is_empty() {
+            return Err(CsvError::IllegalArgument(
+                "The delimiter cannot be empty".to_string(),
+            ));
+        }
+        // Delimiter cannot be a line break
+        for c in self.delimiter.chars() {
+            if Self::is_line_break(c) {
+                return Err(CsvError::IllegalArgument(
+                    "The delimiter cannot be a line break".to_string(),
+                ));
+            }
+        }
+        // Comment marker cannot be a line break
+        if let Some(cm) = self.comment_marker {
+            if Self::is_line_break(cm) {
+                return Err(CsvError::IllegalArgument(
+                    "The comment start marker character cannot be a line break".to_string(),
+                ));
+            }
+        }
+        // Escape character cannot be a line break
+        if let Some(e) = self.escape_character {
+            if Self::is_line_break(e) {
+                return Err(CsvError::IllegalArgument(
+                    "The escape character cannot be a line break".to_string(),
+                ));
+            }
+        }
+        // Quote character cannot be a line break
+        if let Some(q) = self.quote_character {
+            if Self::is_line_break(q) {
+                return Err(CsvError::IllegalArgument(
+                    "The quoteCharacter cannot be a line break".to_string(),
+                ));
+            }
+        }
+        // Validate headers
+        if let Some(headers) = &self.header {
+            let mode = self.duplicate_header_mode;
+            if mode != Some(DuplicateHeaderMode::ALLOW_ALL) {
+                let empty_dups_allowed = mode == Some(DuplicateHeaderMode::ALLOW_EMPTY);
+                let mut seen = std::collections::HashSet::new();
+                for h in headers {
+                    let blank = h.trim().is_empty();
+                    let key = if blank { "" } else { h.as_str() };
+                    if !seen.insert(key.to_string()) {
+                        if !(blank && empty_dups_allowed) {
+                            return Err(CsvError::IllegalArgument(format!(
+                                "The header contains a duplicate name: \"{}\" in {:?}. \
+                                 If this is valid then use CSVFormat.Builder.setDuplicateHeaderMode().",
+                                h, headers
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
