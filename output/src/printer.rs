@@ -44,8 +44,16 @@ impl<W: Write> CsvPrinter<W> {
 
     /// Print a single value (field) to the output.
     pub fn print(&mut self, value: Option<&str>) -> CsvResult<()> {
+        self.print_typed(value, false)
+    }
+
+    /// Print a single value with number-awareness.
+    /// Faithful port of CSVPrinter.print(Object): CSVFormat.printWithQuotes NON_NUMERIC
+    /// quotes iff !(object instanceof Number). Pass is_number=true for typed numeric values
+    /// (integer/long/double/number) so NON_NUMERIC mode emits them unquoted.
+    pub fn print_typed(&mut self, value: Option<&str>, is_number: bool) -> CsvResult<()> {
         let mut buf = String::new();
-        print_value(&self.format, value, false, &mut buf, self.new_record);
+        print_value(&self.format, value, is_number, &mut buf, self.new_record);
         self.out.write_all(buf.as_bytes())?;
         self.new_record = false;
         Ok(())
@@ -115,7 +123,22 @@ impl<W: Write> CsvPrinter<W> {
         I: IntoIterator<Item = Option<&'a str>>,
     {
         for value in values {
-            self.print(value)?;
+            self.print_typed(value, false)?;
+        }
+        self.end_of_record()?;
+        Ok(())
+    }
+
+    /// Print a record where each field carries its own number-awareness flag.
+    /// Faithful port of CSVPrinter.print(Object)'s instanceof Number check:
+    /// CSVFormat.printWithQuotes NON_NUMERIC: quote = !(object instanceof Number).
+    /// Each item is (value, is_number); is_number=true suppresses quoting under NON_NUMERIC.
+    pub fn print_record_typed<'a, I>(&mut self, values: I) -> CsvResult<()>
+    where
+        I: IntoIterator<Item = (Option<&'a str>, bool)>,
+    {
+        for (value, is_number) in values {
+            self.print_typed(value, is_number)?;
         }
         self.end_of_record()?;
         Ok(())
@@ -368,6 +391,24 @@ mod tests {
             .unwrap();
         let p = CsvPrinter::new(Vec::new(), fmt).unwrap();
         assert_eq!(output(p), "# my comment\n");
+    }
+
+    #[test]
+    fn test_non_numeric_typed_integer_unquoted() {
+        // NON_NUMERIC mode: typed-integer field must be unquoted; adjacent string field quoted.
+        // e.g. [{"__type":"integer","value":42},"abc"] -> 42,"abc"\r\n
+        use crate::quote_mode::QuoteMode;
+        let fmt = CsvFormatBuilder::new_default()
+            .set_quote_mode(Some(QuoteMode::NON_NUMERIC))
+            .set_record_separator_str("\r\n")
+            .build()
+            .unwrap();
+        let mut p = make_printer(fmt).unwrap();
+        p.print_record_typed(vec![
+            (Some("42"), true),
+            (Some("abc"), false),
+        ]).unwrap();
+        assert_eq!(output(p), "42,\"abc\"\r\n");
     }
 
     #[test]
