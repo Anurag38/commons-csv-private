@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::error::{CsvError, CsvResult};
 
@@ -7,7 +8,7 @@ use crate::error::{CsvError, CsvResult};
 #[derive(Debug, Clone)]
 pub struct CsvRecord {
     pub(crate) values: Vec<Option<String>>,
-    pub(crate) header_map: Option<HashMap<String, usize>>,
+    pub(crate) header_map: Option<Arc<HashMap<String, usize>>>,
     pub(crate) comment: Option<String>,
     pub(crate) record_number: i64,
     pub(crate) character_position: i64,
@@ -16,7 +17,7 @@ pub struct CsvRecord {
 impl CsvRecord {
     pub(crate) fn new(
         values: Vec<Option<String>>,
-        header_map: Option<HashMap<String, usize>>,
+        header_map: Option<Arc<HashMap<String, usize>>>,
         comment: Option<String>,
         record_number: i64,
         character_position: i64,
@@ -127,13 +128,13 @@ impl CsvRecord {
         self.values.clone()
     }
 
-    /// Convert this record to a LinkedHashMap of name → value.
-    /// Only entries whose index is in range are included. Last occurrence wins
-    /// (Java's putIn semantics — the header_map already stores last-occurrence index).
-    pub fn to_map(&self) -> HashMap<String, Option<String>> {
-        let mut map = HashMap::new();
+    /// Puts all mapped values (name -> value) into the provided map.
+    /// Only entries whose index is in range are included. Last-occurrence index wins
+    /// (the header_map stores last-occurrence index, matching Java's putIn semantics).
+    /// Returns a mutable reference to the map (mirrors Java's `<M extends Map> M putIn(M map)`).
+    pub fn put_in<'a>(&self, map: &'a mut HashMap<String, Option<String>>) -> &'a mut HashMap<String, Option<String>> {
         if let Some(header_map) = &self.header_map {
-            for (key, &idx) in header_map {
+            for (key, &idx) in header_map.iter() {
                 if idx < self.values.len() {
                     map.insert(key.clone(), self.values[idx].clone());
                 }
@@ -142,14 +143,25 @@ impl CsvRecord {
         map
     }
 
+    /// Convert this record to a map of name → value.
+    /// Only entries whose index is in range are included. Last occurrence wins
+    /// (Java's putIn semantics — the header_map already stores last-occurrence index).
+    pub fn to_map(&self) -> HashMap<String, Option<String>> {
+        let mut map = HashMap::new();
+        self.put_in(&mut map);
+        map
+    }
+
     /// Returns a slice of the raw (possibly-null) values.
     pub fn values(&self) -> &[Option<String>] {
         &self.values
     }
 
-    /// Returns an iterator over the string values (substituting empty string for None).
-    pub fn iter(&self) -> impl Iterator<Item = &str> {
-        self.values.iter().map(|v| v.as_deref().unwrap_or(""))
+    /// Returns an iterator over the values as Option<&str>.
+    /// None represents a null/missing value (null_string match), matching Java's iterator()
+    /// which yields null String entries.
+    pub fn iter(&self) -> impl Iterator<Item = Option<&str>> {
+        self.values.iter().map(|v| v.as_deref())
     }
 }
 
@@ -157,9 +169,10 @@ impl CsvRecord {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+    use std::sync::Arc;
 
-    fn make_header(pairs: &[(&str, usize)]) -> Option<HashMap<String, usize>> {
-        Some(pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect())
+    fn make_header(pairs: &[(&str, usize)]) -> Option<Arc<HashMap<String, usize>>> {
+        Some(Arc::new(pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()))
     }
 
     fn make_record(values: &[Option<&str>]) -> CsvRecord {
@@ -325,16 +338,36 @@ mod tests {
     }
 
     #[test]
+    fn test_put_in() {
+        let r = make_record_with_header(
+            &[Some("v0"), Some("v1")],
+            &[("a", 0), ("b", 1)],
+        );
+        let mut map = HashMap::new();
+        r.put_in(&mut map);
+        assert_eq!(map.get("a"), Some(&Some("v0".to_string())));
+        assert_eq!(map.get("b"), Some(&Some("v1".to_string())));
+    }
+
+    #[test]
+    fn test_put_in_returns_map() {
+        let r = make_record_with_header(&[Some("x")], &[("k", 0)]);
+        let mut map = HashMap::new();
+        let result = r.put_in(&mut map);
+        assert_eq!(result.get("k"), Some(&Some("x".to_string())));
+    }
+
+    #[test]
     fn test_values() {
         let r = make_record(&[Some("x"), None]);
         assert_eq!(r.values(), &[Some("x".to_string()), None]);
     }
 
     #[test]
-    fn test_iter() {
+    fn test_iter_preserves_none() {
         let r = make_record(&[Some("a"), None, Some("c")]);
-        let v: Vec<&str> = r.iter().collect();
-        assert_eq!(v, vec!["a", "", "c"]);
+        let v: Vec<Option<&str>> = r.iter().collect();
+        assert_eq!(v, vec![Some("a"), None, Some("c")]);
     }
 
     #[test]
@@ -342,5 +375,33 @@ mod tests {
         let r = make_record_with_header(&[None], &[("key", 0)]);
         assert_eq!(r.get_by_name("key").unwrap(), None);
         assert_eq!(r.get(0), None);
+    }
+
+    #[test]
+    fn test_arc_header_shared() {
+        let header = Arc::new(
+            vec![("a".to_string(), 0usize), ("b".to_string(), 1usize)]
+                .into_iter()
+                .collect::<HashMap<_, _>>(),
+        );
+        let r1 = CsvRecord::new(
+            vec![Some("x".to_string()), Some("y".to_string())],
+            Some(Arc::clone(&header)),
+            None,
+            1,
+            0,
+        );
+        let r2 = CsvRecord::new(
+            vec![Some("p".to_string()), Some("q".to_string())],
+            Some(Arc::clone(&header)),
+            None,
+            2,
+            0,
+        );
+        // Both records share same Arc — pointer equality
+        assert!(Arc::ptr_eq(
+            r1.header_map.as_ref().unwrap(),
+            r2.header_map.as_ref().unwrap()
+        ));
     }
 }
