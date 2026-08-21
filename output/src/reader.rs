@@ -163,10 +163,10 @@ impl<R: Read> ExtendedBufferedReader<R> {
             }
         }
         self.last_char = buf[offset + read_len - 1] as i32;
-        // Intentional: do NOT add read_len as i64 to position here — we track
-        // position only through the single-char `read()` path for the lexer.
-        // read_buf is a bulk helper; callers that need accurate position should
-        // use read() in a loop.
+        // Update position by the number of chars decoded. Java also does
+        // `position += len` unconditionally in the bulk-read path; we only skip
+        // this on the EOF early-return above (avoiding the position-- latent bug
+        // that Java's `position += -1` would introduce).
         self.position += read_len as i64;
         Ok(read_len as i32)
     }
@@ -221,7 +221,7 @@ impl<R: Read> ExtendedBufferedReader<R> {
         if self.peek()? == EOF {
             return Ok(None);
         }
-        let mut buf = String::new();
+        let mut buf = String::with_capacity(64);
         loop {
             let current = self.read()?;
             if current == CR as i32 {
