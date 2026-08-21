@@ -267,7 +267,7 @@ impl<R: Read> Lexer<R> {
 
     fn append_next_escaped_character_to_token(&mut self, token: &mut Token) -> CsvResult<()> {
         if self.is_escape_delimiter()? {
-            for &dc in &self.delimiter.clone() {
+            for &dc in &self.delimiter {
                 token.content.push(dc);
             }
         } else {
@@ -521,12 +521,12 @@ impl<R: Read> Drop for Lexer<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::format::predefined::DEFAULT;
+    use crate::format::predefined::csv_format_default;
     use crate::reader::ExtendedBufferedReader;
 
     fn make_lexer(input: &str) -> Lexer<std::io::Cursor<Vec<u8>>> {
         let reader = ExtendedBufferedReader::new(std::io::Cursor::new(input.as_bytes().to_vec()));
-        Lexer::new(reader, DEFAULT.clone())
+        Lexer::new(reader, csv_format_default())
     }
 
     fn make_lexer_fmt(input: &str, fmt: CsvFormat) -> Lexer<std::io::Cursor<Vec<u8>>> {
