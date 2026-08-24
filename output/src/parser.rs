@@ -4,8 +4,9 @@ use std::rc::Rc;
 use crate::error::Result;
 use crate::format::CsvFormat;
 use crate::lexer::Lexer;
+use crate::reader::ExtendedBufferedReader;
 use crate::record::CsvRecord;
-use crate::token::Token;
+use crate::token::{Token, TokenType};
 
 /// CSV parser. Analog of Java's CSVParser.
 pub struct CsvParser<R: Read> {
@@ -18,12 +19,25 @@ pub struct CsvParser<R: Read> {
     reuse_token: Token,
     /// Whether the parser has been started (header read, etc.).
     started: bool,
+    /// Pending comment to attach to the next record.
+    pending_comment: Option<String>,
 }
 
 impl<R: Read> CsvParser<R> {
     /// Creates a new parser reading from the given reader.
     pub fn new(reader: R, format: CsvFormat) -> Result<Self> {
-        todo!("CsvParser::new")
+        let ebr = ExtendedBufferedReader::new(reader);
+        let lexer = Lexer::new(format.clone(), ebr);
+        Ok(CsvParser {
+            lexer,
+            format,
+            header_map: None,
+            header_names: vec![],
+            record_number: 0,
+            reuse_token: Token::new(),
+            started: false,
+            pending_comment: None,
+        })
     }
 
     /// Returns the format used by this parser.
@@ -48,28 +62,226 @@ impl<R: Read> CsvParser<R> {
 
     /// Returns the current line number in the source.
     pub fn current_line_number(&self) -> u64 {
-        todo!("CsvParser::current_line_number")
+        self.lexer.current_line_number()
     }
 
     /// Returns the character position of the current record.
     pub fn character_position(&self) -> u64 {
-        todo!("CsvParser::character_position")
+        self.lexer.character_position()
     }
 
     /// Parses and returns the next record, or None at EOF.
     pub fn next_record(&mut self) -> Result<Option<CsvRecord>> {
-        todo!("CsvParser::next_record")
+        // Initialize headers on first call
+        if !self.started {
+            self.started = true;
+            self.initialize_headers()?;
+        }
+
+        loop {
+            match self.read_one_record()? {
+                None => return Ok(None),
+                Some(rec) => {
+                    // Skip empty records if ignoreEmptyLines
+                    if self.format.is_ignore_empty_lines() && is_empty_record(&rec) {
+                        // Undo the record_number increment
+                        self.record_number -= 1;
+                        continue;
+                    }
+                    return Ok(Some(rec));
+                }
+            }
+        }
+    }
+
+    /// Reads a single record from the lexer. Returns None at EOF (with no content).
+    /// Comments are stored as pending_comment to be attached to the next real record.
+    fn read_one_record(&mut self) -> Result<Option<CsvRecord>> {
+        let char_pos = self.lexer.character_position();
+        let null_string = self.format.null_string().map(|s| s.to_owned());
+        let mut values: Vec<Option<String>> = Vec::new();
+        let mut done = false;
+
+        while !done {
+            self.reuse_token.reset();
+            self.lexer.next_token(&mut self.reuse_token)?;
+
+            match self.reuse_token.token_type {
+                TokenType::Token => {
+                    let val = process_value(&self.reuse_token.content, &null_string);
+                    values.push(val);
+                }
+                TokenType::EoRecord => {
+                    let val = process_value(&self.reuse_token.content, &null_string);
+                    values.push(val);
+                    done = true;
+                }
+                TokenType::Eof => {
+                    if self.reuse_token.is_ready {
+                        let val = process_value(&self.reuse_token.content, &null_string);
+                        values.push(val);
+                    }
+                    done = true;
+                }
+                TokenType::Comment => {
+                    // Save comment and continue to read the next line's values
+                    self.pending_comment = Some(self.reuse_token.content.clone());
+                    // Return a "comment-only" signal so caller can handle it
+                    // We return a record with empty values and the comment
+                    // The caller will see it's a comment record and loop
+                    done = true;
+                    // Return with the comment but no values - caller skips or attaches
+                    let comment = self.pending_comment.take();
+                    // Loop: read the actual data record and attach comment to it
+                    return self.read_record_with_comment(comment, null_string);
+                }
+                TokenType::Invalid => {
+                    done = true;
+                }
+            }
+        }
+
+        if values.is_empty() {
+            return Ok(None);
+        }
+
+        let comment = self.pending_comment.take();
+        self.record_number += 1;
+        let rec = CsvRecord::new(
+            values,
+            self.header_map.clone(),
+            comment,
+            self.record_number,
+            char_pos,
+        );
+        Ok(Some(rec))
+    }
+
+    /// Reads a record and attaches the given comment to it.
+    fn read_record_with_comment(
+        &mut self,
+        comment: Option<String>,
+        null_string: Option<String>,
+    ) -> Result<Option<CsvRecord>> {
+        let char_pos = self.lexer.character_position();
+        let mut values: Vec<Option<String>> = Vec::new();
+        let mut done = false;
+
+        while !done {
+            self.reuse_token.reset();
+            self.lexer.next_token(&mut self.reuse_token)?;
+
+            match self.reuse_token.token_type {
+                TokenType::Token => {
+                    let val = process_value(&self.reuse_token.content, &null_string);
+                    values.push(val);
+                }
+                TokenType::EoRecord => {
+                    let val = process_value(&self.reuse_token.content, &null_string);
+                    values.push(val);
+                    done = true;
+                }
+                TokenType::Eof => {
+                    if self.reuse_token.is_ready {
+                        let val = process_value(&self.reuse_token.content, &null_string);
+                        values.push(val);
+                    }
+                    done = true;
+                }
+                TokenType::Comment => {
+                    // Another comment - save it as pending
+                    self.pending_comment = Some(self.reuse_token.content.clone());
+                    done = true;
+                }
+                TokenType::Invalid => {
+                    done = true;
+                }
+            }
+        }
+
+        if values.is_empty() {
+            return Ok(None);
+        }
+
+        self.record_number += 1;
+        let rec = CsvRecord::new(
+            values,
+            self.header_map.clone(),
+            comment,
+            self.record_number,
+            char_pos,
+        );
+        Ok(Some(rec))
+    }
+
+    /// Initialize headers if configured.
+    fn initialize_headers(&mut self) -> Result<()> {
+        match self.format.headers() {
+            None => {
+                // No headers configured
+            }
+            Some(hdrs) if hdrs.is_empty() => {
+                // Parse headers from first record
+                if let Some(rec) = self.read_one_record()? {
+                    let names: Vec<String> = rec.values().iter()
+                        .map(|v| v.clone().unwrap_or_default())
+                        .collect();
+                    let map = build_header_map(&names);
+                    self.header_names = names;
+                    self.header_map = Some(Rc::new(map));
+                }
+            }
+            Some(hdrs) => {
+                // Explicit headers
+                let names = hdrs.to_vec();
+                let map = build_header_map(&names);
+                self.header_names = names;
+                self.header_map = Some(Rc::new(map));
+                // Skip header record in data if configured
+                if self.format.is_skip_header_record() {
+                    self.read_one_record()?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Parses all remaining records into a Vec.
-    pub fn records(self) -> Result<Vec<CsvRecord>> {
-        todo!("CsvParser::records")
+    pub fn records(mut self) -> Result<Vec<CsvRecord>> {
+        let mut result = Vec::new();
+        while let Some(rec) = self.next_record()? {
+            result.push(rec);
+        }
+        Ok(result)
     }
 
     /// Closes the parser and its underlying reader.
     pub fn close(&mut self) -> Result<()> {
-        todo!("CsvParser::close")
+        self.lexer.close()
     }
+}
+
+fn process_value(content: &str, null_string: &Option<String>) -> Option<String> {
+    if let Some(ns) = null_string {
+        if content == ns.as_str() {
+            return None;
+        }
+    }
+    Some(content.to_owned())
+}
+
+fn is_empty_record(rec: &CsvRecord) -> bool {
+    rec.values().len() == 1
+        && rec.values()[0].as_deref().unwrap_or("").is_empty()
+        && rec.comment().is_none()
+}
+
+fn build_header_map(names: &[String]) -> HashMap<String, usize> {
+    let mut map = HashMap::new();
+    for (i, name) in names.iter().enumerate() {
+        map.entry(name.clone()).or_insert(i);
+    }
+    map
 }
 
 /// Iterator over CSV records.
@@ -81,7 +293,11 @@ impl<R: Read> Iterator for CsvParserIter<R> {
     type Item = Result<CsvRecord>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        todo!("CsvParserIter::next")
+        match self.parser.next_record() {
+            Ok(Some(rec)) => Some(Ok(rec)),
+            Ok(None) => None,
+            Err(e) => Some(Err(e)),
+        }
     }
 }
 

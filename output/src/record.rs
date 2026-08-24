@@ -36,12 +36,14 @@ impl CsvRecord {
 
     /// Returns the value at the given column index, or None if out of bounds / null.
     pub fn get(&self, index: usize) -> Option<&str> {
-        todo!("CsvRecord::get")
+        self.values.get(index).and_then(|v| v.as_deref())
     }
 
     /// Returns the value for the given column name, or None if not found.
     pub fn get_by_name(&self, name: &str) -> Option<&str> {
-        todo!("CsvRecord::get_by_name")
+        self.header_map.as_ref()
+            .and_then(|m| m.get(name))
+            .and_then(|&i| self.values.get(i).and_then(|v| v.as_deref()))
     }
 
     /// Returns the number of fields in this record.
@@ -51,22 +53,24 @@ impl CsvRecord {
 
     /// Returns true if the record has the given number of values matching the header.
     pub fn is_consistent(&self) -> bool {
-        todo!("CsvRecord::is_consistent")
+        self.header_map.as_ref().map_or(true, |m| self.values.len() == m.len())
     }
 
     /// Returns true if this record contains a mapping for the given header name.
     pub fn is_mapped(&self, name: &str) -> bool {
-        todo!("CsvRecord::is_mapped")
+        self.header_map.as_ref().map_or(false, |m| m.contains_key(name))
     }
 
     /// Returns true if the value at `index` is set (non-null).
     pub fn is_set(&self, index: usize) -> bool {
-        todo!("CsvRecord::is_set")
+        self.values.get(index).map_or(false, |v| v.is_some())
     }
 
     /// Returns true if the named value is set.
     pub fn is_set_by_name(&self, name: &str) -> bool {
-        todo!("CsvRecord::is_set_by_name")
+        self.header_map.as_ref()
+            .and_then(|m| m.get(name))
+            .map_or(false, |&i| self.values.get(i).map_or(false, |v| v.is_some()))
     }
 
     /// Returns the raw values of this record.
@@ -101,11 +105,15 @@ impl CsvRecord {
 
     /// Converts this record to a map of header name → value.
     pub fn to_map(&self) -> HashMap<String, Option<String>> {
-        todo!("CsvRecord::to_map")
+        let hm = match &self.header_map {
+            Some(h) => h,
+            None => return HashMap::new(),
+        };
+        hm.iter().map(|(k, &i)| (k.clone(), self.values.get(i).cloned().flatten())).collect()
     }
 
     /// Returns values as a plain Vec<String> (nulls become empty strings).
     pub fn to_string_vec(&self) -> Vec<String> {
-        todo!("CsvRecord::to_string_vec")
+        self.values.iter().map(|v| v.clone().unwrap_or_default()).collect()
     }
 }

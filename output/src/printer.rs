@@ -1,5 +1,5 @@
 use std::io::Write;
-use crate::error::Result;
+use crate::error::{CsvError, Result};
 use crate::format::CsvFormat;
 use crate::record::CsvRecord;
 
@@ -13,7 +13,7 @@ pub struct CsvPrinter<W: Write> {
 impl<W: Write> CsvPrinter<W> {
     /// Creates a new printer writing to `out` with the specified format.
     pub fn new(out: W, format: CsvFormat) -> Result<Self> {
-        todo!("CsvPrinter::new")
+        Ok(CsvPrinter { out, format, new_record: true })
     }
 
     /// Returns the format used by this printer.
@@ -23,17 +23,41 @@ impl<W: Write> CsvPrinter<W> {
 
     /// Prints a single value to the output.
     pub fn print(&mut self, value: &str) -> Result<()> {
-        todo!("CsvPrinter::print")
+        let v = if self.format.is_trim() { value.trim() } else { value };
+        let mut buf = String::new();
+        self.format.print_value(v, &mut buf, self.new_record)
+            .map_err(|e| CsvError::Io(std::io::Error::new(std::io::ErrorKind::Other, e.to_string())))?;
+        self.out.write_all(buf.as_bytes())?;
+        self.new_record = false;
+        Ok(())
+    }
+
+    /// Prints a value without quoting (used for NON_NUMERIC numbers).
+    pub fn print_raw(&mut self, value: &str) -> Result<()> {
+        if !self.new_record {
+            self.out.write_all(self.format.delimiter_string().as_bytes())?;
+        }
+        self.out.write_all(value.as_bytes())?;
+        self.new_record = false;
+        Ok(())
     }
 
     /// Prints a null value.
     pub fn print_null(&mut self) -> Result<()> {
-        todo!("CsvPrinter::print_null")
+        let mut buf = String::new();
+        self.format.print_null_value(&mut buf, self.new_record)
+            .map_err(|e| CsvError::Io(std::io::Error::new(std::io::ErrorKind::Other, e.to_string())))?;
+        self.out.write_all(buf.as_bytes())?;
+        self.new_record = false;
+        Ok(())
     }
 
     /// Prints a record separator / end-of-line.
     pub fn println(&mut self) -> Result<()> {
-        todo!("CsvPrinter::println")
+        let sep = self.format.record_separator().unwrap_or("\r\n");
+        self.out.write_all(sep.as_bytes())?;
+        self.new_record = true;
+        Ok(())
     }
 
     /// Prints all values as a single record and then prints a record separator.
@@ -42,7 +66,13 @@ impl<W: Write> CsvPrinter<W> {
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
     {
-        todo!("CsvPrinter::print_record")
+        for v in values {
+            self.print(v.as_ref())?;
+        }
+        if self.format.is_trailing_delimiter() {
+            self.out.write_all(self.format.delimiter_string().as_bytes())?;
+        }
+        self.println()
     }
 
     /// Prints multiple records.
@@ -51,27 +81,46 @@ impl<W: Write> CsvPrinter<W> {
         I: IntoIterator<Item = R>,
         R: IntoIterator<Item = String>,
     {
-        todo!("CsvPrinter::print_records")
+        for record in records {
+            self.print_record(record)?;
+        }
+        Ok(())
     }
 
     /// Prints a comment line.
     pub fn print_comment(&mut self, comment: &str) -> Result<()> {
-        todo!("CsvPrinter::print_comment")
+        if !self.format.is_comment_marker_set() {
+            return Ok(());
+        }
+        if !self.new_record {
+            self.println()?;
+        }
+        let marker = self.format.comment_marker().unwrap();
+        self.out.write_all(&[marker as u8])?;
+        self.out.write_all(b" ")?;
+        self.out.write_all(comment.as_bytes())?;
+        self.println()?;
+        Ok(())
     }
 
     /// Prints header names.
     pub fn print_headers(&mut self) -> Result<()> {
-        todo!("CsvPrinter::print_headers")
+        if let Some(headers) = self.format.headers() {
+            let h: Vec<String> = headers.to_vec();
+            self.print_record(h)?;
+        }
+        Ok(())
     }
 
     /// Flushes the underlying writer.
     pub fn flush(&mut self) -> Result<()> {
-        todo!("CsvPrinter::flush")
+        self.out.flush()?;
+        Ok(())
     }
 
     /// Closes the printer, flushing if auto-flush is set.
     pub fn close(&mut self) -> Result<()> {
-        todo!("CsvPrinter::close")
+        self.flush()
     }
 
     /// Returns a reference to the underlying writer.
