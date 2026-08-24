@@ -7,14 +7,33 @@ use commons_csv::quote_mode::QuoteMode;
 use commons_csv::printer::CsvPrinter;
 use commons_csv::parser::CsvParser;
 
+/// Deserializes a JSON field that can be absent, null, or a string.
+/// absent  -> None            (handled by #[serde(default)], this fn not called)
+/// null    -> Some(None)
+/// "str"   -> Some(Some("str"))
+fn deser_nullable_string<'de, D>(d: D) -> Result<Option<Option<String>>, D::Error>
+where D: serde::Deserializer<'de>
+{
+    // Deserialize as raw Value (not Option<Value>) so null gives Value::Null, not None
+    let v = Value::deserialize(d)?;
+    match v {
+        Value::Null => Ok(Some(None)),
+        Value::String(s) => Ok(Some(Some(s))),
+        other => Ok(Some(Some(other.to_string()))),
+    }
+}
+
 #[derive(Deserialize, Debug)]
 struct FormatSpec {
     predefined: Option<String>,
     delimiter: Option<String>,
-    quote: Option<String>,
-    escape: Option<String>,
+    #[serde(default, deserialize_with = "deser_nullable_string")]
+    quote: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deser_nullable_string")]
+    escape: Option<Option<String>>,
     comment_marker: Option<String>,
-    record_separator: Option<String>,
+    #[serde(default, deserialize_with = "deser_nullable_string")]
+    record_separator: Option<Option<String>>,
     null_string: Option<String>,
     header: Option<Vec<String>>,
     duplicate_header_mode: Option<String>,
@@ -35,6 +54,10 @@ struct FormatSpec {
 struct PrintInput {
     format: FormatSpec,
     records: Vec<Vec<Value>>,
+    #[serde(default)]
+    comment: Option<String>,
+    #[serde(default)]
+    comment_first: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -60,25 +83,25 @@ fn build_format(spec: &FormatSpec) -> Result<CsvFormat, String> {
     if let Some(ref d) = spec.delimiter {
         builder = builder.set_delimiter_str(d);
     }
-    if let Some(ref q) = spec.quote {
-        if q.is_empty() {
-            builder = builder.set_quote_char_option(None);
-        } else {
-            builder = builder.set_quote_char(parse_char(q).unwrap());
-        }
+    match &spec.quote {
+        None => {} // not present, keep default
+        Some(None) => { builder = builder.set_quote_char_option(None); } // explicitly null
+        Some(Some(q)) if q.is_empty() => { builder = builder.set_quote_char_option(None); }
+        Some(Some(q)) => { builder = builder.set_quote_char(parse_char(q).unwrap()); }
     }
-    if let Some(ref e) = spec.escape {
-        if e.is_empty() {
-            builder = builder.set_escape_char_option(None);
-        } else {
-            builder = builder.set_escape_char(parse_char(e).unwrap());
-        }
+    match &spec.escape {
+        None => {} // not present, keep default
+        Some(None) => { builder = builder.set_escape_char_option(None); }
+        Some(Some(e)) if e.is_empty() => { builder = builder.set_escape_char_option(None); }
+        Some(Some(e)) => { builder = builder.set_escape_char(parse_char(e).unwrap()); }
     }
     if let Some(ref cm) = spec.comment_marker {
         builder = builder.set_comment_marker(parse_char(cm).unwrap());
     }
-    if let Some(ref rs) = spec.record_separator {
-        builder = builder.set_record_separator(rs);
+    match &spec.record_separator {
+        None => {} // not present, keep default
+        Some(None) => { builder = builder.set_record_separator_option(None); }
+        Some(Some(rs)) => { builder = builder.set_record_separator(rs); }
     }
     if let Some(ref ns) = spec.null_string {
         builder = builder.set_null_string(ns);
@@ -142,43 +165,53 @@ fn main() {
     }
 }
 
+fn print_record_values(printer: &mut CsvPrinter<&mut Vec<u8>>, record: &[Value], is_non_numeric: bool) -> Result<(), String> {
+    for value in record {
+        match value {
+            Value::Null => printer.print_null().map_err(|e| e.to_string())?,
+            Value::Number(n) if is_non_numeric => {
+                printer.print_raw(&n.to_string()).map_err(|e| e.to_string())?;
+            }
+            Value::Number(n) => printer.print(&n.to_string()).map_err(|e| e.to_string())?,
+            Value::String(s) => printer.print(s).map_err(|e| e.to_string())?,
+            Value::Bool(b) => printer.print(&b.to_string()).map_err(|e| e.to_string())?,
+            other => printer.print(&other.to_string()).map_err(|e| e.to_string())?,
+        }
+    }
+    printer.end_record().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn run_print() -> Result<String, String> {
     let input: PrintInput = serde_json::from_reader(std::io::stdin())
         .map_err(|e| format!("Invalid JSON input: {}", e))?;
 
     let format = build_format(&input.format)?;
     let is_non_numeric = format.quote_mode() == Some(QuoteMode::NonNumeric);
-    let has_trailing_delim = format.is_trailing_delimiter();
-    let record_sep = format.record_separator().unwrap_or("\r\n").to_owned();
-    let delim_str = format.delimiter_string().to_owned();
 
     let mut buf: Vec<u8> = Vec::new();
 
-    for record in &input.records {
-        // Create a printer per record so borrow on buf releases between records
-        {
-            let mut printer = CsvPrinter::new(&mut buf, format.clone())
-                .map_err(|e| e.to_string())?;
+    {
+        let mut printer = CsvPrinter::new(&mut buf, format)
+            .map_err(|e| e.to_string())?;
 
-            for value in record {
-                match value {
-                    Value::Null => printer.print_null().map_err(|e| e.to_string())?,
-                    Value::Number(n) if is_non_numeric => {
-                        printer.print_raw(&n.to_string()).map_err(|e| e.to_string())?;
-                    }
-                    Value::Number(n) => printer.print(&n.to_string()).map_err(|e| e.to_string())?,
-                    Value::String(s) => printer.print(s).map_err(|e| e.to_string())?,
-                    Value::Bool(b) => printer.print(&b.to_string()).map_err(|e| e.to_string())?,
-                    other => printer.print(&other.to_string()).map_err(|e| e.to_string())?,
-                }
+        // Print comment before records if comment_first
+        if input.comment_first {
+            if let Some(ref comment) = input.comment {
+                printer.print_comment(comment).map_err(|e| e.to_string())?;
             }
-            // Don't call println here; we handle newline after drop
         }
-        // Printer dropped, borrow released
-        if has_trailing_delim {
-            buf.extend_from_slice(delim_str.as_bytes());
+
+        for record in &input.records {
+            print_record_values(&mut printer, record, is_non_numeric)?;
         }
-        buf.extend_from_slice(record_sep.as_bytes());
+
+        // Print comment after records if not comment_first
+        if !input.comment_first {
+            if let Some(ref comment) = input.comment {
+                printer.print_comment(comment).map_err(|e| e.to_string())?;
+            }
+        }
     }
 
     let output = String::from_utf8(buf)

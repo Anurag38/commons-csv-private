@@ -292,25 +292,22 @@ impl CsvFormat {
         true
     }
 
-    /// Tests whether a value ends with a prefix of the multi-char delimiter (would cause parse ambiguity).
+    /// Tests whether a value ends with a proper prefix of the multi-char delimiter
+    /// (would cause parse ambiguity: parser could misread the end of this field as
+    /// the start of the next delimiter).
     fn ends_with_delimiter_prefix(charseq: &str, delim: &[char]) -> bool {
         if delim.len() < 2 {
             return false;
         }
         let chars: Vec<char> = charseq.chars().collect();
         let len = chars.len();
-        let start_from = if len > delim.len() - 1 { len - (delim.len() - 1) } else { 0 };
-        for start in start_from..len {
-            let mut matched = true;
-            for j in 0..delim.len() {
-                let idx = start + j;
-                let c = if idx < len { chars[idx] } else { delim[idx - len] };
-                if c != delim[j] {
-                    matched = false;
-                    break;
-                }
+        // Check if value ends with delim[0..prefix_len] for prefix_len in 1..delim.len()
+        for prefix_len in 1..delim.len() {
+            if len < prefix_len {
+                continue;
             }
-            if matched {
+            let start = len - prefix_len;
+            if chars[start..] == delim[..prefix_len] {
                 return true;
             }
         }
@@ -340,26 +337,24 @@ impl CsvFormat {
         out: &mut W,
         new_record: bool,
     ) -> std::result::Result<(), std::fmt::Error> {
-        // Determine null representation
-        let null_str = self.null_string.as_deref().unwrap_or("");
-        let effective_value = if self.quote_mode == Some(QuoteMode::All) && self.quote_char.is_some() {
-            // Quote the null string
-            if !new_record {
-                out.write_str(&self.delimiter)?;
-            }
+        // Write delimiter prefix for non-first fields
+        if !new_record {
+            out.write_str(&self.delimiter)?;
+        }
+        // If no null_string configured, write nothing (field is truly empty/absent)
+        let null_str = match self.null_string.as_deref() {
+            None => return Ok(()),
+            Some(s) => s,
+        };
+        // Quote null_string when quote mode requires it
+        if self.quote_mode == Some(QuoteMode::All) && self.quote_char.is_some() {
             let qc = self.quote_char.unwrap();
             out.write_char(qc)?;
             out.write_str(null_str)?;
             out.write_char(qc)?;
-            return Ok(());
         } else {
-            null_str
-        };
-        // null is treated as the null_string value (or empty), written raw (not quoted)
-        if !new_record {
-            out.write_str(&self.delimiter)?;
+            out.write_str(null_str)?;
         }
-        out.write_str(effective_value)?;
         Ok(())
     }
 
@@ -936,6 +931,11 @@ impl Builder {
 
     pub fn set_record_separator(mut self, sep: &str) -> Self {
         self.format.record_separator = Some(sep.to_string());
+        self
+    }
+
+    pub fn set_record_separator_option(mut self, sep: Option<&str>) -> Self {
+        self.format.record_separator = sep.map(|s| s.to_string());
         self
     }
 

@@ -1,24 +1,47 @@
 use std::io::Write;
 use crate::error::{CsvError, Result};
 use crate::format::CsvFormat;
-use crate::record::CsvRecord;
 
 /// CSV printer. Analog of Java's CSVPrinter.
 pub struct CsvPrinter<W: Write> {
     out: W,
     format: CsvFormat,
     new_record: bool,
+    record_count: u64,
 }
 
 impl<W: Write> CsvPrinter<W> {
     /// Creates a new printer writing to `out` with the specified format.
     pub fn new(out: W, format: CsvFormat) -> Result<Self> {
-        Ok(CsvPrinter { out, format, new_record: true })
+        let mut printer = CsvPrinter {
+            out,
+            format,
+            new_record: true,
+            record_count: 0,
+        };
+        // Print header comments
+        if let Some(comments) = printer.format.header_comments().map(|c| c.to_vec()) {
+            for comment in &comments {
+                let c = comment.clone();
+                printer.print_comment(&c)?;
+            }
+        }
+        // Print header row if configured and not skipping
+        if printer.format.headers().is_some() && !printer.format.is_skip_header_record() {
+            let headers: Vec<String> = printer.format.headers().unwrap().to_vec();
+            printer.print_record(headers)?;
+        }
+        Ok(printer)
     }
 
     /// Returns the format used by this printer.
     pub fn format(&self) -> &CsvFormat {
         &self.format
+    }
+
+    /// Returns the number of records printed (excludes headers and comments).
+    pub fn record_count(&self) -> u64 {
+        self.record_count
     }
 
     /// Prints a single value to the output.
@@ -54,8 +77,9 @@ impl<W: Write> CsvPrinter<W> {
 
     /// Prints a record separator / end-of-line.
     pub fn println(&mut self) -> Result<()> {
-        let sep = self.format.record_separator().unwrap_or("\r\n");
-        self.out.write_all(sep.as_bytes())?;
+        if let Some(sep) = self.format.record_separator() {
+            self.out.write_all(sep.as_bytes())?;
+        }
         self.new_record = true;
         Ok(())
     }
@@ -69,10 +93,24 @@ impl<W: Write> CsvPrinter<W> {
         for v in values {
             self.print(v.as_ref())?;
         }
+        self.end_of_record()?;
+        Ok(())
+    }
+
+    /// Ends the current record (trailing delimiter + record separator + increment count).
+    fn end_of_record(&mut self) -> Result<()> {
         if self.format.is_trailing_delimiter() {
             self.out.write_all(self.format.delimiter_string().as_bytes())?;
         }
-        self.println()
+        self.println()?;
+        self.record_count += 1;
+        Ok(())
+    }
+
+    /// Public: finish the current record (call after printing all fields via print/print_null).
+    /// Writes trailing delimiter (if configured) + record separator, increments record count.
+    pub fn end_record(&mut self) -> Result<()> {
+        self.end_of_record()
     }
 
     /// Prints multiple records.
@@ -87,18 +125,48 @@ impl<W: Write> CsvPrinter<W> {
         Ok(())
     }
 
-    /// Prints a comment line.
+    /// Prints a comment line. No-op if comment marker not configured.
+    /// Handles embedded CR, LF, and CRLF by starting new comment lines.
     pub fn print_comment(&mut self, comment: &str) -> Result<()> {
         if !self.format.is_comment_marker_set() {
             return Ok(());
         }
+        // End current record if mid-record
         if !self.new_record {
             self.println()?;
         }
         let marker = self.format.comment_marker().unwrap();
         self.out.write_all(&[marker as u8])?;
         self.out.write_all(b" ")?;
-        self.out.write_all(comment.as_bytes())?;
+
+        let chars: Vec<char> = comment.chars().collect();
+        let len = chars.len();
+        let mut i = 0;
+        while i < len {
+            let c = chars[i];
+            match c {
+                '\r' => {
+                    // CR or CRLF: start new comment line
+                    if i + 1 < len && chars[i + 1] == '\n' {
+                        i += 1; // skip LF
+                    }
+                    self.println()?;
+                    self.out.write_all(&[marker as u8])?;
+                    self.out.write_all(b" ")?;
+                }
+                '\n' => {
+                    self.println()?;
+                    self.out.write_all(&[marker as u8])?;
+                    self.out.write_all(b" ")?;
+                }
+                _ => {
+                    let mut buf = [0u8; 4];
+                    let encoded = c.encode_utf8(&mut buf);
+                    self.out.write_all(encoded.as_bytes())?;
+                }
+            }
+            i += 1;
+        }
         self.println()?;
         Ok(())
     }
@@ -120,7 +188,10 @@ impl<W: Write> CsvPrinter<W> {
 
     /// Closes the printer, flushing if auto-flush is set.
     pub fn close(&mut self) -> Result<()> {
-        self.flush()
+        if self.format.is_auto_flush() {
+            self.flush()?;
+        }
+        Ok(())
     }
 
     /// Returns a reference to the underlying writer.
