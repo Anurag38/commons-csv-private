@@ -5,7 +5,11 @@ use crate::format::CsvFormat;
 use crate::reader::{ExtendedBufferedReader, EOF};
 use crate::token::{Token, TokenType};
 
-/// CSV tokenizer (lexer) state machine. Analog of Java's Lexer.
+/// CSV tokenizer (lexer) state machine.
+///
+/// Ports `org.apache.commons.csv.Lexer`. Constructed from a [`CsvFormat`] and an
+/// [`ExtendedBufferedReader`]; produces a stream of [`Token`] values via
+/// [`next_token`](Lexer::next_token).
 pub struct Lexer<R: Read> {
     reader: ExtendedBufferedReader<R>,
     format: CsvFormat,
