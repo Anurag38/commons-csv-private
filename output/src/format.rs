@@ -453,6 +453,34 @@ impl Builder {
 
     fn validate(&self) -> Result<()> {
         let fmt = &self.format;
+        // delimiter must not be empty
+        if fmt.delimiter.is_empty() {
+            return Err(CsvError::new("The delimiter cannot be empty"));
+        }
+        // delimiter must not contain line breaks
+        for c in fmt.delimiter.chars() {
+            if is_line_break(c) {
+                return Err(CsvError::new("The delimiter cannot be a line break"));
+            }
+        }
+        // comment marker must not be a line break
+        if let Some(c) = fmt.comment_marker {
+            if is_line_break(c) {
+                return Err(CsvError::new("The comment start marker character cannot be a line break"));
+            }
+        }
+        // escape char must not be a line break
+        if let Some(c) = fmt.escape_character {
+            if is_line_break(c) {
+                return Err(CsvError::new("The escape character cannot be a line break"));
+            }
+        }
+        // quote char must not be a line break
+        if let Some(c) = fmt.quote_character {
+            if is_line_break(c) {
+                return Err(CsvError::new("The quoteCharacter cannot be a line break"));
+            }
+        }
         // quote char same as delimiter
         if let Some(qc) = fmt.quote_character {
             if delimiter_contains(&fmt.delimiter, qc) {
@@ -535,25 +563,12 @@ impl Builder {
     }
 
     pub fn set_comment_marker(mut self, v: Option<char>) -> Self {
-        if let Some(c) = v {
-            if is_line_break(c) {
-                panic!("The comment start marker character cannot be a line break");
-            }
-        }
         self.format.comment_marker = v;
         self
     }
 
     pub fn set_delimiter(mut self, v: impl Into<String>) -> Self {
         let s: String = v.into();
-        for c in s.chars() {
-            if is_line_break(c) {
-                panic!("The delimiter cannot be a line break");
-            }
-        }
-        if s.is_empty() {
-            panic!("The delimiter cannot be empty");
-        }
         self.format.delimiter = s;
         self
     }
@@ -564,11 +579,6 @@ impl Builder {
     }
 
     pub fn set_escape(mut self, v: Option<char>) -> Self {
-        if let Some(c) = v {
-            if is_line_break(c) {
-                panic!("The escape character cannot be a line break");
-            }
-        }
         self.format.escape_character = v;
         self
     }
@@ -616,11 +626,6 @@ impl Builder {
     }
 
     pub fn set_quote(mut self, v: Option<char>) -> Self {
-        if let Some(c) = v {
-            if is_line_break(c) {
-                panic!("The quoteCharacter cannot be a line break");
-            }
-        }
         self.format.quote_character = v;
         self = self.update_quoted_null_string();
         self
@@ -708,7 +713,7 @@ impl Predefined {
             "informixunload" => Some(Predefined::InformixUnload),
             "informixunloadcsv" => Some(Predefined::InformixUnloadCsv),
             "mongodbcsv" => Some(Predefined::MongodbCsv),
-            "mongodbtav" | "mongodbtSV" | "mongodbtsv" => Some(Predefined::MongodbTsv),
+            "mongodbtsv" => Some(Predefined::MongodbTsv),
             "mysql" => Some(Predefined::Mysql),
             "oracle" => Some(Predefined::Oracle),
             "postgresqlcsv" => Some(Predefined::PostgresqlCsv),
