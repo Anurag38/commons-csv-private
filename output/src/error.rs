@@ -1,3 +1,11 @@
+//! Error types for CSV processing, mirroring the Java reference's exception hierarchy.
+//!
+//! The Java reference defines `CSVException` (extending `IOException`) as the primary
+//! checked exception type. This module provides [`CsvError`] as the Rust equivalent,
+//! covering formatted error messages, I/O errors, and parse errors. The convenience
+//! type alias [`Result`] wraps `std::result::Result<T, CsvError>` for ergonomic use
+//! throughout the crate.
+
 use std::fmt;
 
 /// CSV error type, analogous to Java's CSVException (which extends IOException).
