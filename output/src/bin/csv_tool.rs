@@ -165,12 +165,6 @@ fn main() {
     }
 }
 
-fn is_numeric_string(s: &str) -> bool {
-    // A string is numeric if it can be parsed as an integer or float
-    if s.is_empty() { return false; }
-    s.parse::<i64>().is_ok() || s.parse::<f64>().is_ok()
-}
-
 fn print_record_values(printer: &mut CsvPrinter<&mut Vec<u8>>, record: &[Value], is_non_numeric: bool) -> Result<(), String> {
     for value in record {
         match value {
