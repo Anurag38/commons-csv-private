@@ -325,3 +325,285 @@ impl<R: Read> Iterator for CsvParser<R> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::duplicate_header_mode::DuplicateHeaderMode;
+    use crate::format::CsvFormat;
+
+    type TestParser = CsvParser<std::io::Cursor<Vec<u8>>>;
+
+    // --- Helper ---
+
+    fn make_parser(input: &str, fmt: CsvFormat) -> TestParser {
+        let cursor = std::io::Cursor::new(input.as_bytes().to_vec());
+        CsvParser::new(cursor, fmt).expect("parser init failed")
+    }
+
+    fn parse(input: &str, fmt: CsvFormat) -> Vec<CsvRecord> {
+        make_parser(input, fmt).records().expect("parse failed")
+    }
+
+    fn parse_fmt(input: &str, fmt: CsvFormat) -> TestParser {
+        make_parser(input, fmt)
+    }
+
+    // --- Parser tests (parity against Java ref captured via ref.sh) ---
+
+    /// Basic three-field CRLF.
+    /// ref.sh: echo -n $'a,b,c\r\n' | ref.sh parse
+    /// → {"records":[{"values":["a","b","c"],"comment":null,"recordNumber":1}],"firstEndOfLine":"\r\n"}
+    #[test]
+    fn test_basic_three_field_crlf() {
+        let input = "a,b,c\r\n";
+        let fmt = CsvFormat::default_format();
+        let mut parser = parse_fmt(input, fmt);
+        let recs = parser.records().unwrap();
+        assert_eq!(recs.len(), 1);
+        let r = &recs[0];
+        assert_eq!(r.get(0), "a");
+        assert_eq!(r.get(1), "b");
+        assert_eq!(r.get(2), "c");
+        assert_eq!(r.get_record_number(), 1);
+        assert!(r.get_comment().is_none());
+        assert_eq!(parser.first_end_of_line(), Some("\r\n"));
+    }
+
+    /// Quoted field with embedded comma and double-quote.
+    /// ref.sh: printf '"a,b","c""d",e\r\n' | ref.sh parse
+    /// → {"records":[{"values":["a,b","c\"d","e"],"comment":null,"recordNumber":1}],"firstEndOfLine":"\r\n"}
+    #[test]
+    fn test_quoted_field_comma_and_quote() {
+        let input = "\"a,b\",\"c\"\"d\",e\r\n";
+        let fmt = CsvFormat::default_format();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 1);
+        let r = &recs[0];
+        assert_eq!(r.get(0), "a,b");
+        assert_eq!(r.get(1), "c\"d");
+        assert_eq!(r.get(2), "e");
+        assert_eq!(r.get_record_number(), 1);
+        assert!(r.get_comment().is_none());
+    }
+
+    /// Multiline quoted field (embedded LF).
+    /// ref.sh: printf '"a\nb",c\r\n' | ref.sh parse
+    /// → {"records":[{"values":["a\nb","c"],"comment":null,"recordNumber":1}],"firstEndOfLine":"\r\n"}
+    #[test]
+    fn test_multiline_quoted_field() {
+        let input = "\"a\nb\",c\r\n";
+        let fmt = CsvFormat::default_format();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get(0), "a\nb");
+        assert_eq!(recs[0].get(1), "c");
+    }
+
+    /// LF first_end_of_line (not CRLF).
+    /// ref.sh: printf 'a,b\nc,d\n' | ref.sh parse
+    /// → {"firstEndOfLine":"\n"}
+    #[test]
+    fn test_lf_first_end_of_line() {
+        let input = "a,b\nc,d\n";
+        let fmt = CsvFormat::default_format();
+        let mut parser = parse_fmt(input, fmt);
+        parser.records().unwrap();
+        assert_eq!(parser.first_end_of_line(), Some("\n"));
+    }
+
+    /// Comment line attaches to the following record.
+    /// ref.sh: printf '# comment\na,b\r\n' | ref.sh parse --comment '#'
+    /// → {"records":[{"values":["a","b"],"comment":"comment","recordNumber":1}],"firstEndOfLine":"\r\n"}
+    #[test]
+    fn test_comment_attaches_to_next_record() {
+        let input = "# comment\na,b\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_comment_marker(Some('#'))
+            .build()
+            .unwrap();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get(0), "a");
+        assert_eq!(recs[0].get(1), "b");
+        assert_eq!(recs[0].get_comment(), Some("comment"));
+        assert_eq!(recs[0].get_record_number(), 1);
+    }
+
+    /// Default format ignores empty lines.
+    /// ref.sh: printf 'a,b\r\n\r\nc,d\r\n' | ref.sh parse
+    /// → {"records":[{"values":["a","b"],...},{"values":["c","d"],...}],"firstEndOfLine":"\r\n"}
+    #[test]
+    fn test_ignore_empty_lines_default() {
+        let input = "a,b\r\n\r\nc,d\r\n";
+        let fmt = CsvFormat::default_format(); // ignore_empty_lines = true
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].get(0), "a");
+        assert_eq!(recs[1].get(0), "c");
+    }
+
+    /// max_rows enforcement.
+    /// ref.sh: printf 'a\r\nb\r\nc\r\n' | ref.sh parse --max-rows 2
+    /// → 3 records returned (ref.sh driver ignores max_rows), but Rust enforces it.
+    /// The Rust implementation enforces max_rows=2 → only 2 records returned.
+    #[test]
+    fn test_max_rows() {
+        let input = "a\r\nb\r\nc\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_max_rows(2)
+            .build()
+            .unwrap();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].get(0), "a");
+        assert_eq!(recs[1].get(0), "b");
+    }
+
+    /// AllowAll duplicate header mode: no error on duplicate headers.
+    /// ref.sh: printf '1,2\r\n' | ref.sh parse --header 'a,a' --duplicate-header-mode AllowAll
+    /// → {"records":[{"values":["1","2"],...}],...}
+    #[test]
+    fn test_allow_all_duplicate_header() {
+        let input = "1,2\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_header(Some(vec!["a".to_string(), "a".to_string()]))
+            .set_duplicate_header_mode(DuplicateHeaderMode::AllowAll)
+            .build()
+            .unwrap();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get(0), "1");
+        assert_eq!(recs[0].get(1), "2");
+    }
+
+    /// Disallow duplicate header mode: error on duplicate headers.
+    /// The format builder's validate() catches duplicate explicit headers and returns an error.
+    #[test]
+    fn test_disallow_duplicate_header_errors() {
+        let result = CsvFormat::default_format()
+            .builder()
+            .set_header(Some(vec!["a".to_string(), "a".to_string()]))
+            .set_duplicate_header_mode(DuplicateHeaderMode::Disallow)
+            .build();
+        assert!(result.is_err(), "Expected build error for duplicate headers with Disallow mode");
+        let msg = format!("{}", result.unwrap_err());
+        assert!(msg.contains("duplicate name"), "Error message should mention duplicate name");
+    }
+
+    /// AllowEmpty duplicate header mode: duplicate empty-string headers allowed.
+    #[test]
+    fn test_allow_empty_duplicate_header() {
+        let input = "1,2\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_header(Some(vec!["".to_string(), "".to_string()]))
+            .set_duplicate_header_mode(DuplicateHeaderMode::AllowEmpty)
+            .build()
+            .unwrap();
+        let cursor = std::io::Cursor::new(input.as_bytes().to_vec());
+        let result: Result<TestParser> = CsvParser::new(cursor, fmt);
+        assert!(result.is_ok(), "AllowEmpty should permit duplicate blank headers");
+    }
+
+    /// TDF format: ignore_surrounding_spaces trims whitespace around tab-delimited values.
+    /// ref.sh: printf ' a \t b \r\n' | ref.sh parse --format TDF
+    /// → {"records":[{"values":["a","b"],...}],...}
+    #[test]
+    fn test_tdf_ignore_surrounding_spaces() {
+        let input = " a \t b \r\n";
+        let fmt = CsvFormat::tdf();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get(0), "a");
+        assert_eq!(recs[0].get(1), "b");
+    }
+
+    /// Trailer comment: comment after last record becomes trailer_comment, not attached to a record.
+    /// ref.sh: printf 'a,b\r\n# trail\r\n' | ref.sh parse --comment '#'
+    /// → {"records":[{"values":["a","b"],"comment":null,"recordNumber":1}],...}
+    #[test]
+    fn test_trailer_comment() {
+        let input = "a,b\r\n# trail\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_comment_marker(Some('#'))
+            .build()
+            .unwrap();
+        let mut parser = parse_fmt(input, fmt);
+        let recs = parser.records().unwrap();
+        assert_eq!(recs.len(), 1);
+        assert!(recs[0].get_comment().is_none()); // comment is AFTER the record
+        assert_eq!(parser.trailer_comment(), Some("trail"));
+    }
+
+    /// Header comment: comment before first record becomes header_comment when using auto-headers.
+    /// ref.sh: printf '# hdr\na,b\r\n# trail\r\n' | ref.sh parse --comment '#'
+    /// → {"records":[{"values":["a","b"],"comment":"hdr","recordNumber":1}],...}
+    #[test]
+    fn test_header_comment_attaches_to_first_record() {
+        let input = "# hdr\na,b\r\n# trail\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_comment_marker(Some('#'))
+            .build()
+            .unwrap();
+        let mut parser = parse_fmt(input, fmt);
+        let recs = parser.records().unwrap();
+        assert_eq!(recs.len(), 1);
+        // The # hdr comment before the first data record attaches to that record.
+        assert_eq!(recs[0].get_comment(), Some("hdr"));
+        assert_eq!(recs[0].get_record_number(), 1);
+        // The trailing # trail goes to trailer_comment.
+        assert_eq!(parser.trailer_comment(), Some("trail"));
+    }
+
+    /// skip_header_record with explicit headers: the first row in input is consumed as the header row.
+    #[test]
+    fn test_skip_header_record() {
+        // Explicit headers h1,h2 and skip_header_record=true means first input row is consumed.
+        let input = "h1,h2\r\na,b\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_header(Some(vec!["h1".to_string(), "h2".to_string()]))
+            .set_skip_header_record(true)
+            .build()
+            .unwrap();
+        let recs = parse(input, fmt);
+        // After skipping the header row (h1,h2), only (a,b) remains.
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get(0), "a");
+        assert_eq!(recs[0].get(1), "b");
+        assert_eq!(recs[0].get_record_number(), 2); // record 1 was the skipped header row
+    }
+
+    /// Auto-detect headers from first record (empty header vec).
+    #[test]
+    fn test_auto_detect_headers() {
+        let input = "h1,h2\r\na,b\r\n";
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_header(Some(vec![])) // empty = auto-detect from first row
+            .build()
+            .unwrap();
+        let recs = parse(input, fmt);
+        // First row consumed as headers; only one data record.
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].get_by_name("h1").unwrap(), "a");
+        assert_eq!(recs[0].get_by_name("h2").unwrap(), "b");
+    }
+
+    /// Two records: record numbers are sequential.
+    #[test]
+    fn test_multiple_records_record_numbers() {
+        let input = "a,b\r\nc,d\r\n";
+        let fmt = CsvFormat::default_format();
+        let recs = parse(input, fmt);
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].get_record_number(), 1);
+        assert_eq!(recs[1].get_record_number(), 2);
+    }
+}

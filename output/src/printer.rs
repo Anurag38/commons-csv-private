@@ -330,3 +330,243 @@ fn split_lines(s: &str) -> Vec<&str> {
     }
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::format::CsvFormat;
+    use crate::quote_mode::QuoteMode;
+
+    // --- Helper ---
+
+    fn print_records(fmt: CsvFormat, records: &[&[&str]]) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut printer = CsvPrinter::new(&mut buf, fmt).expect("printer init failed");
+        for rec in records {
+            printer.print_record(rec).expect("print_record failed");
+        }
+        drop(printer);
+        buf
+    }
+
+    fn print_opt_records(fmt: CsvFormat, records: &[&[Option<&str>]]) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut printer = CsvPrinter::new(&mut buf, fmt).expect("printer init failed");
+        for rec in records {
+            printer.print_record_opts(rec).expect("print_record_opts failed");
+        }
+        drop(printer);
+        buf
+    }
+
+    // --- Printer tests (parity against Java ref captured via ref.sh) ---
+
+    /// Simple record with default format (comma delimiter, CRLF).
+    /// ref.sh: echo -n '[["a","b","c"]]' | ref.sh print
+    /// → a,b,c\r\n
+    #[test]
+    fn test_simple_record() {
+        let fmt = CsvFormat::default_format();
+        let out = print_records(fmt, &[&["a", "b", "c"]]);
+        assert_eq!(out, b"a,b,c\r\n");
+    }
+
+    /// Field containing a comma must be quoted.
+    /// ref.sh: echo -n '[["a,b","c"]]' | ref.sh print
+    /// → "a,b",c\r\n
+    #[test]
+    fn test_field_with_comma_is_quoted() {
+        let fmt = CsvFormat::default_format();
+        let out = print_records(fmt, &[&["a,b", "c"]]);
+        assert_eq!(out, b"\"a,b\",c\r\n");
+    }
+
+    /// Field containing a double-quote: the quote is doubled.
+    /// ref.sh: echo -n '[["a\"b","c"]]' | ref.sh print
+    /// → "a""b",c\r\n
+    #[test]
+    fn test_field_with_embedded_quote() {
+        let fmt = CsvFormat::default_format();
+        let out = print_records(fmt, &[&["a\"b", "c"]]);
+        assert_eq!(out, b"\"a\"\"b\",c\r\n");
+    }
+
+    /// QuoteMode ALL: every field is quoted.
+    /// ref.sh: echo -n '[["a","b"]]' | ref.sh print --quote-mode ALL
+    /// → "a","b"\r\n
+    #[test]
+    fn test_quote_mode_all() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_quote_mode(Some(QuoteMode::All))
+            .build()
+            .unwrap();
+        let out = print_records(fmt, &[&["a", "b"]]);
+        assert_eq!(out, b"\"a\",\"b\"\r\n");
+    }
+
+    /// QuoteMode NONE with escape char: special chars are escaped, not quoted.
+    /// ref.sh: echo -n '[["a,b","c"]]' | ref.sh print --quote-mode NONE --escape '\\'
+    /// → a\,b,c\r\n
+    #[test]
+    fn test_quote_mode_none_with_escape() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_quote(None)
+            .set_escape(Some('\\'))
+            .set_quote_mode(Some(QuoteMode::None_))
+            .build()
+            .unwrap();
+        let out = print_records(fmt, &[&["a,b", "c"]]);
+        assert_eq!(out, b"a\\,b,c\r\n");
+    }
+
+    /// Null value printed as null_string (unquoted).
+    /// ref.sh: echo -n '[[null,"b"]]' | ref.sh print --null-string 'NULL'
+    /// → NULL,b\r\n
+    #[test]
+    fn test_null_to_null_string() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_null_string(Some("NULL".to_string()))
+            .build()
+            .unwrap();
+        let out = print_opt_records(fmt, &[&[None, Some("b")]]);
+        assert_eq!(out, b"NULL,b\r\n");
+    }
+
+    /// Trailing delimiter appended before record separator.
+    /// ref.sh: echo -n '[["a","b"]]' | ref.sh print --trailing-delimiter
+    /// → a,b,\r\n
+    #[test]
+    fn test_trailing_delimiter() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_trailing_delimiter(true)
+            .build()
+            .unwrap();
+        let out = print_records(fmt, &[&["a", "b"]]);
+        assert_eq!(out, b"a,b,\r\n");
+    }
+
+    /// QuoteMode NON_NUMERIC: all string values (not numeric Java types) are quoted.
+    /// ref.sh: echo -n '[["a","42"]]' | ref.sh print --quote-mode NON_NUMERIC
+    /// → "a","42"\r\n  (Java treats all CSV strings as non-numeric)
+    #[test]
+    fn test_quote_mode_non_numeric() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_quote_mode(Some(QuoteMode::NonNumeric))
+            .build()
+            .unwrap();
+        let out = print_records(fmt, &[&["a", "42"]]);
+        assert_eq!(out, b"\"a\",\"42\"\r\n");
+    }
+
+    /// QuoteMode ALL_NON_NULL: non-null values are quoted; null values use null_string (unquoted).
+    /// ref.sh: echo -n '[["a",null]]' | ref.sh print --quote-mode ALL_NON_NULL --null-string 'NULL'
+    /// → "a",NULL\r\n
+    #[test]
+    fn test_quote_mode_all_non_null() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_quote_mode(Some(QuoteMode::AllNonNull))
+            .set_null_string(Some("NULL".to_string()))
+            .build()
+            .unwrap();
+        let out = print_opt_records(fmt, &[&[Some("a"), None]]);
+        assert_eq!(out, b"\"a\",NULL\r\n");
+    }
+
+    /// MYSQL format: tab delimiter, LF record separator, backslash escape, no quote char.
+    /// ref.sh: echo -n '[["a\tb","c\nd"]]' | ref.sh print --format MYSQL
+    /// → a\<TAB>b<TAB>c\<LF>d<LF>  (od: a\\\tb\tc\nd\n)
+    #[test]
+    fn test_mysql_escape_behavior() {
+        let fmt = CsvFormat::mysql();
+        let out = print_records(fmt, &[&["a\tb", "c\nd"]]);
+        // MYSQL: tab delimiter, escape=\, no quote. \t in value → \<tab>, \n → \<lf>
+        // The escape char is backslash, delimiter is tab.
+        // "a\tb" contains a tab (= delimiter), so it becomes "a\\\tb"
+        // "c\nd" contains \n (line break), so it becomes "c\\\nd"
+        // Record separator is LF.
+        // Full output: a\<TAB>b<TAB>c\<LF>d<LF>
+        assert_eq!(out, b"a\\\tb\tc\\\nd\n");
+    }
+
+    /// POSTGRESQL_CSV format: comma delimiter, LF record separator, double-quote, AllNonNull mode.
+    /// ref.sh: echo -n '[["a\"b","c"]]' | ref.sh print --format POSTGRESQL_CSV
+    /// → "a""b","c"\n
+    #[test]
+    fn test_postgresql_csv() {
+        let fmt = CsvFormat::postgresql_csv();
+        let out = print_records(fmt, &[&["a\"b", "c"]]);
+        assert_eq!(out, b"\"a\"\"b\",\"c\"\n");
+    }
+
+    /// Field with embedded CR+LF: must be quoted (Minimal mode triggers quoting).
+    /// ref.sh: echo -n $'[["a\\r\\nb"]]' | ref.sh print
+    /// → "a\r\nb"\r\n
+    #[test]
+    fn test_field_with_crlf() {
+        let fmt = CsvFormat::default_format();
+        let out = print_records(fmt, &[&["a\r\nb"]]);
+        assert_eq!(out, b"\"a\r\nb\"\r\n");
+    }
+
+    /// print_comment writes comment marker + space + text + record separator.
+    /// When format has comment_marker='#', print_comment("hello") → "# hello\r\n"
+    #[test]
+    fn test_print_comment() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_comment_marker(Some('#'))
+            .build()
+            .unwrap();
+        let mut buf = Vec::new();
+        let mut printer = CsvPrinter::new(&mut buf, fmt).unwrap();
+        printer.print_comment("hello").unwrap();
+        drop(printer);
+        assert_eq!(buf, b"# hello\r\n");
+    }
+
+    /// print_comment with multi-line text splits on LF.
+    #[test]
+    fn test_print_comment_multiline() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_comment_marker(Some('#'))
+            .build()
+            .unwrap();
+        let mut buf = Vec::new();
+        let mut printer = CsvPrinter::new(&mut buf, fmt).unwrap();
+        printer.print_comment("line1\nline2").unwrap();
+        drop(printer);
+        assert_eq!(buf, b"# line1\r\n# line2\r\n");
+    }
+
+    /// LF record separator (not CRLF).
+    #[test]
+    fn test_lf_record_separator() {
+        let fmt = CsvFormat::default_format()
+            .builder()
+            .set_record_separator(Some("\n".to_string()))
+            .build()
+            .unwrap();
+        let out = print_records(fmt, &[&["a", "b"]]);
+        assert_eq!(out, b"a,b\n");
+    }
+
+    /// record_count increments with each printed record.
+    #[test]
+    fn test_record_count() {
+        let fmt = CsvFormat::default_format();
+        let mut buf = Vec::new();
+        let mut printer = CsvPrinter::new(&mut buf, fmt).unwrap();
+        assert_eq!(printer.record_count(), 0);
+        printer.print_record(&["a"]).unwrap();
+        assert_eq!(printer.record_count(), 1);
+        printer.print_record(&["b"]).unwrap();
+        assert_eq!(printer.record_count(), 2);
+    }
+}
