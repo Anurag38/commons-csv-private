@@ -666,6 +666,11 @@ pub enum Predefined {
 }
 
 impl Predefined {
+    /// Returns the CsvFormat for this predefined variant (alias for get_format).
+    pub fn get_format(&self) -> CsvFormat {
+        self.format()
+    }
+
     pub fn format(&self) -> CsvFormat {
         match self {
             Predefined::Default => default_format(),
