@@ -111,7 +111,6 @@ impl<R: Read> ExtendedBufferedReader<R> {
         let lf_val = LF as i32;
         if current == cr_val
             || (current == lf_val && prev != cr_val)
-            || (current == EOF && prev != cr_val && prev != lf_val && prev != EOF)
         {
             self.line_number += 1;
         }
@@ -257,14 +256,15 @@ impl<R: Read> ExtendedBufferedReader<R> {
     pub fn get_line_number(&self) -> u64 {
         let cr_val = CR as i32;
         let lf_val = LF as i32;
-        if self.last_char == cr_val
-            || self.last_char == lf_val
-            || self.last_char == UNDEFINED
-            || self.last_char == EOF
-        {
+        if self.last_char == UNDEFINED || self.last_char == EOF {
+            // At start or end of stream: return exact line count
             self.line_number
+        } else if self.last_char == cr_val || self.last_char == lf_val {
+            // Just finished a line: subtract 1 (return 0-indexed current line)
+            self.line_number.saturating_sub(1)
         } else {
-            self.line_number + 1
+            // Mid-line: report current line (1-indexed → use line_number directly)
+            self.line_number
         }
     }
 

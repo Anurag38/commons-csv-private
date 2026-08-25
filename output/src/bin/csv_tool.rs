@@ -165,6 +165,12 @@ fn main() {
     }
 }
 
+fn is_numeric_string(s: &str) -> bool {
+    // A string is numeric if it can be parsed as an integer or float
+    if s.is_empty() { return false; }
+    s.parse::<i64>().is_ok() || s.parse::<f64>().is_ok()
+}
+
 fn print_record_values(printer: &mut CsvPrinter<&mut Vec<u8>>, record: &[Value], is_non_numeric: bool) -> Result<(), String> {
     for value in record {
         match value {
@@ -260,9 +266,12 @@ fn run_parse() -> Result<String, String> {
         Value::Array(hnames.iter().map(|s| Value::String(s.clone())).collect())
     };
 
+    let current_line_number = parser.current_line_number();
+
     let output = json!({
         "records": records_json,
         "header_names": header_names_json,
+        "current_line_number": current_line_number,
     });
 
     Ok(serde_json::to_string(&output).map_err(|e| e.to_string())?)

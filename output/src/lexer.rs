@@ -88,9 +88,9 @@ impl<R: Read> Lexer<R> {
             && self.format.is_comment_marker_set()
             && ch == self.format.comment_marker().unwrap() as i32
         {
-            // Read rest of line as comment content
+            // Read rest of line as comment content (Java trims the comment)
             let line = self.reader.read_line()?;
-            token.content = line.unwrap_or_default();
+            token.content = line.unwrap_or_default().trim().to_string();
             token.token_type = TokenType::Comment;
             token.is_ready = true;
             return Ok(());
@@ -126,16 +126,42 @@ impl<R: Read> Lexer<R> {
             } else if self.format.is_escape_char_set()
                 && ch == self.format.escape_char().unwrap() as i32
             {
-                // Escaped char in unquoted context
+                // Escaped char in unquoted context - mirrors Java Lexer.appendNextEscapedCharacterToToken
+                let escape_char = self.format.escape_char().unwrap();
                 let next = self.reader.read()?;
                 if next != EOF {
                     let nc = char::from_u32(next as u32).unwrap_or('\0');
-                    let actual = match nc {
-                        'n' => '\n',
-                        'r' => '\r',
-                        c => c,
-                    };
-                    token.content.push(actual);
+                    // Check if this is an escaped delimiter (e.g., \, or \<TAB>)
+                    let delim_chars = self.format.delimiter_chars();
+                    let is_escaped_delim = !delim_chars.is_empty() && nc == delim_chars[0];
+                    if is_escaped_delim {
+                        // Append the delimiter string as a literal
+                        for dc in &delim_chars {
+                            token.content.push(*dc);
+                        }
+                        // For multi-char delimiters, the rest would need more handling,
+                        // but single-char delimiter is consumed above
+                    } else {
+                        // Determine unescaped value, matching Java's readEscape()
+                        let is_meta = Some(nc) == self.format.escape_char()
+                            || Some(nc) == self.format.quote_char()
+                            || Some(nc) == self.format.comment_marker();
+                        // Also check CR/LF/TAB/BS/FF as literal chars (Java readEscape cases)
+                        let is_control = nc == '\r' || nc == '\n' || nc == '\t' || nc == '\x08' || nc == '\x0C';
+                        match nc {
+                            'n' => token.content.push('\n'),
+                            'r' => token.content.push('\r'),
+                            't' => token.content.push('\t'),
+                            'b' => token.content.push('\x08'),
+                            'f' => token.content.push('\x0C'),
+                            c if is_control || is_meta => token.content.push(c),
+                            c => {
+                                // Unknown escape: preserve both escape char and the char (Java behavior)
+                                token.content.push(escape_char);
+                                token.content.push(c);
+                            }
+                        }
+                    }
                 }
                 ch = self.reader.read()?;
                 continue;
@@ -183,10 +209,20 @@ impl<R: Read> Lexer<R> {
                     let next = self.reader.read()?;
                     if next != EOF {
                         let nc = char::from_u32(next as u32).unwrap_or('\0');
+                        let is_meta = Some(nc) == self.format.escape_char()
+                            || Some(nc) == self.format.quote_char()
+                            || Some(nc) == self.format.comment_marker();
                         let actual = match nc {
                             'n' => '\n',
                             'r' => '\r',
-                            x => x,
+                            't' => '\t',
+                            'b' => '\x08',
+                            'f' => '\x0C',
+                            x if is_meta => x,
+                            x => {
+                                token.content.push(esc);
+                                x
+                            }
                         };
                         token.content.push(actual);
                     }
