@@ -97,15 +97,11 @@ impl<W: Write> CsvPrinter<W> {
                 }
             }
             QuoteMode::NonNumeric => {
-                // Quote non-numeric values
-                let is_numeric = is_numeric_value(value);
-                if !is_numeric {
-                    if let Some(q) = quote_char {
-                        let quoted = quote_value(value, q, escape_char);
-                        self.out.write_all(quoted.as_bytes()).map_err(CsvError::Io)?;
-                    } else {
-                        self.out.write_all(value.as_bytes()).map_err(CsvError::Io)?;
-                    }
+                // In Java, NON_NUMERIC quotes values that are not instances of Number.
+                // Since all CSV values are strings (not numeric Java types), always quote.
+                if let Some(q) = quote_char {
+                    let quoted = quote_value(value, q, escape_char);
+                    self.out.write_all(quoted.as_bytes()).map_err(CsvError::Io)?;
                 } else {
                     self.out.write_all(value.as_bytes()).map_err(CsvError::Io)?;
                 }

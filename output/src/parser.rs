@@ -8,6 +8,10 @@ use crate::token::{Token, TokenType};
 use std::collections::HashMap;
 use std::io::Read;
 
+/// Sentinel value stored in CsvRecord to represent a Java-null CSV field.
+/// csvcli reads this and emits JSON `null` instead of a JSON string.
+pub const NULL_VALUE_SENTINEL: &str = "\x01\x00NULL\x00\x01";
+
 /// CSV parser, analogous to Java's CSVParser.
 pub struct CsvParser<R: Read> {
     format: CsvFormat,
@@ -279,10 +283,10 @@ impl<R: Read> CsvParser<R> {
         if self.format.get_trim() {
             val = val.trim().to_string();
         }
-        // null_string mapping
+        // null_string mapping: if value equals the null string and is unquoted, it is null
         if let Some(null_str) = self.format.get_null_string() {
             if val == null_str && !token.is_quoted {
-                return String::new(); // represent null as empty
+                return NULL_VALUE_SENTINEL.to_string();
             }
         }
         val

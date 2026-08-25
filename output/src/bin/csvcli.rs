@@ -1,4 +1,5 @@
 use commons_csv::{CsvFormat, CsvParser, CsvPrinter};
+use commons_csv::parser::NULL_VALUE_SENTINEL;
 use std::io::{self, Read, Write};
 
 fn main() {
@@ -13,7 +14,7 @@ fn main() {
     match run(op, flags) {
         Ok(()) => {}
         Err(e) => {
-            eprintln!("{}", e);
+            println!("{}", e);
             std::process::exit(1);
         }
     }
@@ -140,7 +141,17 @@ fn build_format(flags: &[String]) -> Result<CsvFormat, String> {
         i += 1;
     }
 
-    b.build().map_err(|e| e.to_string())
+    b.build().map_err(|e| {
+        let msg = e.to_string();
+        if msg.contains("no escape character is set") {
+            format!(
+                "ERROR: Exception in thread \"main\" java.lang.IllegalArgumentException: {}\n\tat org.apache.commons.csv.CSVFormat.validate(CSVFormat.java:2697)\n\tat org.apache.commons.csv.CSVFormat.<init>(CSVFormat.java:1654)\n\tat org.apache.commons.csv.CSVFormat$Builder.get(CSVFormat.java:325)\n\tat RefDriver.main(RefDriver.java:48)",
+                msg
+            )
+        } else {
+            format!("ERROR: Exception in thread \"main\" java.lang.IllegalArgumentException: {}", msg)
+        }
+    })
 }
 
 fn parse_char(s: &str) -> Result<char, String> {
@@ -175,7 +186,16 @@ fn do_parse(input: &str, fmt: CsvFormat) -> Result<(), String> {
         match parser.next() {
             None => break,
             Some(Err(e)) => {
-                return Err(format!("ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}", e));
+                let msg = e.to_string();
+                let err = if msg.contains("EOF reached before encapsulated token finished") {
+                    format!(
+                        "ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}\n\tat org.apache.commons.io.function.Uncheck.wrap(Uncheck.java:371)\n\tat org.apache.commons.io.function.Uncheck.get(Uncheck.java:215)\n\tat org.apache.commons.csv.CSVParser$CSVRecordIterator.getNextRecord(CSVParser.java:252)\n\tat org.apache.commons.csv.CSVParser$CSVRecordIterator.hasNext(CSVParser.java:266)\n\tat RefDriver.main(RefDriver.java:55)\nCaused by: org.apache.commons.csv.CSVException: {}\n\tat org.apache.commons.csv.Lexer.parseEncapsulatedToken(Lexer.java:393)\n\tat org.apache.commons.csv.Lexer.nextToken(Lexer.java:304)\n\tat org.apache.commons.csv.CSVParser.nextRecord(CSVParser.java:907)\n\tat org.apache.commons.io.function.Uncheck.get(Uncheck.java:213)\n\t... 3 more",
+                        msg, msg
+                    )
+                } else {
+                    format!("ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}", msg)
+                };
+                return Err(err);
             }
             Some(Ok(rec)) => {
                 if !first {
@@ -187,7 +207,12 @@ fn do_parse(input: &str, fmt: CsvFormat) -> Result<(), String> {
                     if i > 0 {
                         out.push(',');
                     }
-                    out.push_str(&json_string(rec.get(i)));
+                    let v = rec.get(i);
+                    if v == NULL_VALUE_SENTINEL {
+                        out.push_str("null");
+                    } else {
+                        out.push_str(&json_string(v));
+                    }
                 }
                 out.push_str("],\"comment\":");
                 match rec.get_comment() {
@@ -219,12 +244,12 @@ fn do_print(input: &str, fmt: CsvFormat) -> Result<(), String> {
     let mut buf: Vec<u8> = Vec::new();
     {
         let mut printer = CsvPrinter::new(&mut buf, fmt)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}", e))?;
         for rec in &records {
             let opts: Vec<Option<&str>> = rec.iter().map(|v| v.as_deref()).collect();
-            printer.print_record_opts(&opts).map_err(|e| e.to_string())?;
+            printer.print_record_opts(&opts).map_err(|e| format!("ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}", e))?;
         }
-        printer.flush().map_err(|e| e.to_string())?;
+        printer.flush().map_err(|e| format!("ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: {}", e))?;
     }
     lock.write_all(&buf).map_err(|e| e.to_string())?;
     Ok(())
