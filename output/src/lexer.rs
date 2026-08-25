@@ -1,6 +1,6 @@
 use std::io::Read;
 use crate::constants::{CR, LF, UNDEFINED};
-use crate::error::Result;
+use crate::error::{CsvError, Result};
 use crate::format::CsvFormat;
 use crate::reader::{ExtendedBufferedReader, EOF};
 use crate::token::{Token, TokenType};
@@ -71,14 +71,16 @@ impl<R: Read> Lexer<R> {
 
         let mut ch = self.reader.read()?;
 
-        // Skip leading whitespace if ignoreSurroundingSpaces (but not CR/LF/delimiter/EOF)
+        // Skip leading whitespace if ignoreSurroundingSpaces.
+        // Important: isDelimiter has side effects for multi-char delimiters (consumes chars),
+        // so we use a `delimiter_found` flag to avoid calling it twice — mirroring Java Lexer.
+        let mut delimiter_found = false;
         if self.format.is_ignore_surrounding_spaces() {
-            while ch != EOF
-                && ch != CR as i32
-                && ch != LF as i32
-                && !self.is_delimiter_char(ch)?
-                && is_whitespace(ch)
-            {
+            while is_whitespace(ch) {
+                if self.is_delimiter_char(ch)? {
+                    delimiter_found = true;
+                    break;
+                }
                 ch = self.reader.read()?;
             }
         }
@@ -111,8 +113,9 @@ impl<R: Read> Lexer<R> {
                 token.is_ready = true;
                 self.is_last_token_delimiter = false;
                 break;
-            } else if self.is_delimiter_char(ch)? {
-                // Delimiter: token ends here
+            } else if delimiter_found || self.is_delimiter_char(ch)? {
+                // Delimiter: token ends here. delimiter_found prevents double-consumption.
+                delimiter_found = false;
                 self.is_last_token_delimiter = true;
                 token.token_type = TokenType::Token;
                 token.is_ready = true;
@@ -121,48 +124,13 @@ impl<R: Read> Lexer<R> {
                 && ch == self.format.quote_char().unwrap() as i32
             {
                 // Quoted token
-                self.read_quoted_token(token)?;
+                self.parse_encapsulated_token(token)?;
                 break;
             } else if self.format.is_escape_char_set()
                 && ch == self.format.escape_char().unwrap() as i32
             {
-                // Escaped char in unquoted context - mirrors Java Lexer.appendNextEscapedCharacterToToken
-                let escape_char = self.format.escape_char().unwrap();
-                let next = self.reader.read()?;
-                if next != EOF {
-                    let nc = char::from_u32(next as u32).unwrap_or('\0');
-                    // Check if this is an escaped delimiter (e.g., \, or \<TAB>)
-                    let delim_chars = self.format.delimiter_chars();
-                    let is_escaped_delim = !delim_chars.is_empty() && nc == delim_chars[0];
-                    if is_escaped_delim {
-                        // Append the delimiter string as a literal
-                        for dc in &delim_chars {
-                            token.content.push(*dc);
-                        }
-                        // For multi-char delimiters, the rest would need more handling,
-                        // but single-char delimiter is consumed above
-                    } else {
-                        // Determine unescaped value, matching Java's readEscape()
-                        let is_meta = Some(nc) == self.format.escape_char()
-                            || Some(nc) == self.format.quote_char()
-                            || Some(nc) == self.format.comment_marker();
-                        // Also check CR/LF/TAB/BS/FF as literal chars (Java readEscape cases)
-                        let is_control = nc == '\r' || nc == '\n' || nc == '\t' || nc == '\x08' || nc == '\x0C';
-                        match nc {
-                            'n' => token.content.push('\n'),
-                            'r' => token.content.push('\r'),
-                            't' => token.content.push('\t'),
-                            'b' => token.content.push('\x08'),
-                            'f' => token.content.push('\x0C'),
-                            c if is_control || is_meta => token.content.push(c),
-                            c => {
-                                // Unknown escape: preserve both escape char and the char (Java behavior)
-                                token.content.push(escape_char);
-                                token.content.push(c);
-                            }
-                        }
-                    }
-                }
+                // Escaped char in unquoted context
+                self.append_next_escaped_char_to_token(token)?;
                 ch = self.reader.read()?;
                 continue;
             } else {
@@ -185,50 +153,30 @@ impl<R: Read> Lexer<R> {
         Ok(())
     }
 
-    /// Read a quoted token (called after opening quote is already consumed).
-    fn read_quoted_token(&mut self, token: &mut Token) -> Result<()> {
+    /// Parses an encapsulated (quoted) token. Called after the opening quote is already consumed.
+    /// Mirrors Java Lexer.parseEncapsulatedToken.
+    fn parse_encapsulated_token(&mut self, token: &mut Token) -> Result<()> {
         token.is_quoted = true;
         let quote = self.format.quote_char().unwrap();
-        let escape = self.format.escape_char();
 
         loop {
             let ch = self.reader.read()?;
+
             if ch == EOF {
-                token.token_type = TokenType::Eof;
-                token.is_ready = true;
-                return Ok(());
+                if self.format.is_lenient_eof() {
+                    token.token_type = TokenType::Eof;
+                    token.is_ready = true;
+                    return Ok(());
+                }
+                return Err(CsvError::Parse(
+                    "EOF reached before encapsulated token finished".to_string(),
+                ));
             }
+
             let c = match char::from_u32(ch as u32) {
                 Some(c) => c,
                 None => continue,
             };
-
-            // Check if escape char (and it's different from quote)
-            if let Some(esc) = escape {
-                if c == esc && esc != quote {
-                    let next = self.reader.read()?;
-                    if next != EOF {
-                        let nc = char::from_u32(next as u32).unwrap_or('\0');
-                        let is_meta = Some(nc) == self.format.escape_char()
-                            || Some(nc) == self.format.quote_char()
-                            || Some(nc) == self.format.comment_marker();
-                        let actual = match nc {
-                            'n' => '\n',
-                            'r' => '\r',
-                            't' => '\t',
-                            'b' => '\x08',
-                            'f' => '\x0C',
-                            x if is_meta => x,
-                            x => {
-                                token.content.push(esc);
-                                x
-                            }
-                        };
-                        token.content.push(actual);
-                    }
-                    continue;
-                }
-            }
 
             if c == quote {
                 // Could be end-of-quote or doubled quote
@@ -238,60 +186,161 @@ impl<R: Read> Lexer<R> {
                     self.reader.read()?;
                     token.content.push(quote);
                 } else {
-                    // End of quoted field
-                    break;
+                    // End of quoted field — read trailing chars
+                    self.read_after_encapsulator(token)?;
+                    return Ok(());
                 }
+            } else if self.format.is_escape_char_set()
+                && c == self.format.escape_char().unwrap()
+                && c != quote
+            {
+                // Escape inside quoted field
+                self.append_next_escaped_char_to_token(token)?;
             } else {
                 token.content.push(c);
             }
         }
+    }
 
-        // After closing quote, skip whitespace if ignoreSurroundingSpaces
-        if self.format.is_ignore_surrounding_spaces() {
-            loop {
-                let next = self.reader.peek()?;
-                if next == EOF
-                    || next == CR as i32
-                    || next == LF as i32
-                    || self.is_delimiter_peek(next)?
-                {
-                    break;
-                }
-                if is_whitespace(next) {
-                    self.reader.read()?;
-                } else {
-                    break;
-                }
-            }
-        }
-
-        // Determine what comes after the closing quote
-        let next = self.reader.peek()?;
-        if next == EOF {
-            token.token_type = TokenType::Eof;
-            token.is_ready = true;
-        } else if next == CR as i32 || next == LF as i32 {
+    /// Reads characters after the closing encapsulator until delimiter/EOL/EOF.
+    /// Handles trailingData flag and whitespace.
+    fn read_after_encapsulator(&mut self, token: &mut Token) -> Result<()> {
+        let trailing_data = self.format.is_trailing_data();
+        loop {
             let ch = self.reader.read()?;
-            self.read_end_of_line(ch)?;
-            token.token_type = TokenType::EoRecord;
-            token.is_ready = true;
-            self.is_last_token_delimiter = false;
-        } else if self.is_delimiter_peek(next)? {
-            // Consume the delimiter
-            let delim_len = self.format.delimiter_chars().len();
-            for _ in 0..delim_len {
-                self.reader.read()?;
-            }
-            self.is_last_token_delimiter = true;
-            token.token_type = TokenType::Token;
-            token.is_ready = true;
-        } else {
-            // Trailing garbage after close quote — treat as end of token
-            token.token_type = TokenType::Token;
-            token.is_ready = true;
-        }
 
+            if ch == EOF {
+                token.token_type = TokenType::Eof;
+                token.is_ready = true;
+                self.is_last_token_delimiter = false;
+                return Ok(());
+            } else if ch == CR as i32 || ch == LF as i32 {
+                self.read_end_of_line(ch)?;
+                token.token_type = TokenType::EoRecord;
+                token.is_ready = true;
+                self.is_last_token_delimiter = false;
+                return Ok(());
+            } else if self.is_delimiter_char(ch)? {
+                self.is_last_token_delimiter = true;
+                token.token_type = TokenType::Token;
+                token.is_ready = true;
+                return Ok(());
+            } else if trailing_data {
+                if let Some(c) = char::from_u32(ch as u32) {
+                    token.content.push(c);
+                }
+            } else {
+                // Non-whitespace after encapsulator with trailingData=false → error
+                let c = char::from_u32(ch as u32).unwrap_or('\0');
+                if !c.is_whitespace() {
+                    return Err(CsvError::Parse(format!(
+                        "Invalid character '{}' between encapsulated token and delimiter",
+                        c
+                    )));
+                }
+                // Whitespace is silently ignored when trailingData=false
+            }
+        }
+    }
+
+    /// Appends the next escaped character to the token content.
+    /// Mirrors Java Lexer.appendNextEscapedCharacterToToken.
+    fn append_next_escaped_char_to_token(&mut self, token: &mut Token) -> Result<()> {
+        if self.is_escape_delimiter()? {
+            // Append the full delimiter as a literal
+            for dc in self.format.delimiter_chars() {
+                token.content.push(dc);
+            }
+        } else {
+            let unescaped = self.read_escape()?;
+            if unescaped == EOF {
+                // Unknown escape: append escape char + the char that followed
+                let escape_char = self.format.escape_char().unwrap();
+                token.content.push(escape_char);
+                let last = self.reader.get_last_char();
+                if let Some(c) = char::from_u32(last as u32) {
+                    token.content.push(c);
+                }
+            } else if let Some(c) = char::from_u32(unescaped as u32) {
+                token.content.push(c);
+            }
+        }
         Ok(())
+    }
+
+    /// Reads and interprets the character after an escape character.
+    /// Mirrors Java Lexer.readEscape.
+    /// Returns the unescaped char, or EOF to indicate "unknown escape" (caller appends escape+char).
+    /// Returns Err on EOF following escape.
+    fn read_escape(&mut self) -> Result<i32> {
+        let ch = self.reader.read()?;
+        match ch {
+            x if x == 'r' as i32 => Ok(CR as i32),
+            x if x == 'n' as i32 => Ok(LF as i32),
+            x if x == 't' as i32 => Ok('\t' as i32),
+            x if x == 'b' as i32 => Ok('\x08' as i32),
+            x if x == 'f' as i32 => Ok('\x0C' as i32),
+            x if x == CR as i32
+                || x == LF as i32
+                || x == '\t' as i32
+                || x == '\x08' as i32
+                || x == '\x0C' as i32 =>
+            {
+                Ok(ch)
+            }
+            EOF => Err(CsvError::Parse(
+                "EOF while processing escape sequence".to_string(),
+            )),
+            _ => {
+                let c = char::from_u32(ch as u32).unwrap_or('\0');
+                let is_meta = Some(c) == self.format.escape_char()
+                    || Some(c) == self.format.quote_char()
+                    || Some(c) == self.format.comment_marker();
+                if is_meta {
+                    Ok(ch)
+                } else {
+                    // Unknown escape — signal caller to append escape+char
+                    Ok(EOF)
+                }
+            }
+        }
+    }
+
+    /// Tests if the next characters form an escaped multi-char delimiter.
+    /// For example, with delimiter "[|]" and escape '!', returns true for "![!|!]".
+    /// Consumes the chars if it returns true.
+    /// Mirrors Java Lexer.isEscapeDelimiter.
+    fn is_escape_delimiter(&mut self) -> Result<bool> {
+        let delim = self.format.delimiter_chars();
+        if delim.is_empty() {
+            return Ok(false);
+        }
+        // buf_size = 2*(n-1)+1 = 2*n-1 chars: delim[0], escape, delim[1], escape, delim[2], ...
+        let buf_size = 2 * delim.len() - 1;
+        let mut buf = vec![0i32; buf_size];
+        let peeked = self.reader.peek_buf(&mut buf)?;
+        if peeked < buf_size {
+            return Ok(false);
+        }
+        // Check buf[0] == delim[0]
+        if buf[0] != delim[0] as i32 {
+            return Ok(false);
+        }
+        // For multi-char delimiter, check interleaved escape+delim chars
+        if let Some(escape) = self.format.escape_char() {
+            for i in 1..delim.len() {
+                if buf[2 * i - 1] != escape as i32 || buf[2 * i] != delim[i] as i32 {
+                    return Ok(false);
+                }
+            }
+        } else if delim.len() > 1 {
+            return Ok(false);
+        }
+        // Consume the buffer
+        for _ in 0..buf_size {
+            self.reader.read()?;
+        }
+        Ok(true)
     }
 
     /// Returns whether `ch` is the start of a comment.
@@ -390,22 +439,6 @@ impl<R: Read> Lexer<R> {
         for _ in 1..delim.len() {
             self.reader.read()?;
         }
-        Ok(true)
-    }
-
-    /// Like is_delimiter_char but only peeks (does not consume).
-    fn is_delimiter_peek(&mut self, ch: i32) -> Result<bool> {
-        let delim = self.format.delimiter_chars();
-        if delim.is_empty() {
-            return Ok(false);
-        }
-        if ch != delim[0] as i32 {
-            return Ok(false);
-        }
-        if delim.len() == 1 {
-            return Ok(true);
-        }
-        // For multi-char delimiter, we'd need to peek further — simplified: check first char only
         Ok(true)
     }
 }

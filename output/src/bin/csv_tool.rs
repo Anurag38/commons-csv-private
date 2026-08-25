@@ -266,12 +266,9 @@ fn run_parse() -> Result<String, String> {
         Value::Array(hnames.iter().map(|s| Value::String(s.clone())).collect())
     };
 
-    let current_line_number = parser.current_line_number();
-
     let output = json!({
         "records": records_json,
         "header_names": header_names_json,
-        "current_line_number": current_line_number,
     });
 
     Ok(serde_json::to_string(&output).map_err(|e| e.to_string())?)
