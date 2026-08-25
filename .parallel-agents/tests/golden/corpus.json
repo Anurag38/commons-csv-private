@@ -1,0 +1,739 @@
+[
+  {
+    "name": "parse simple three fields CRLF",
+    "op": "parse",
+    "flags": [],
+    "input": "a,b,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse two records CRLF",
+    "op": "parse",
+    "flags": [],
+    "input": "a,b,c\r\nd,e,f\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"d\",\"e\",\"f\"],\"comment\":null,\"recordNumber\":2}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse quoted field with space",
+    "op": "parse",
+    "flags": [],
+    "input": "a,\"b c\",d\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b c\",\"d\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse quoted field with comma",
+    "op": "parse",
+    "flags": [],
+    "input": "\"a,b\",c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a,b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse quoted field with doubled quote",
+    "op": "parse",
+    "flags": [],
+    "input": "\"a\"\"b\",c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\\\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse empty field in middle",
+    "op": "parse",
+    "flags": [],
+    "input": "a,,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse only delimiters",
+    "op": "parse",
+    "flags": [],
+    "input": ",\r\n",
+    "expected": "{\"records\":[{\"values\":[\"\",\"\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse empty quoted field",
+    "op": "parse",
+    "flags": [],
+    "input": "\"\"\r\n",
+    "expected": "{\"records\":[{\"values\":[\"\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse empty line ignored by default",
+    "op": "parse",
+    "flags": [],
+    "input": "a,b\r\nc,d\r\n\r\ne,f\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"c\",\"d\"],\"comment\":null,\"recordNumber\":2},{\"values\":[\"e\",\"f\"],\"comment\":null,\"recordNumber\":3}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse quoted multiline CRLF field",
+    "op": "parse",
+    "flags": [],
+    "input": "\"multi\r\nline\",b\r\n",
+    "expected": "{\"records\":[{\"values\":[\"multi\\r\\nline\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse empty input",
+    "op": "parse",
+    "flags": [],
+    "input": "",
+    "expected": "{\"records\":[],\"firstEndOfLine\":null}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse no newline at end",
+    "op": "parse",
+    "flags": [],
+    "input": "a",
+    "expected": "{\"records\":[{\"values\":[\"a\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":null}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse LF line endings",
+    "op": "parse",
+    "flags": [],
+    "input": "a\nb\n",
+    "expected": "{\"records\":[{\"values\":[\"a\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"b\"],\"comment\":null,\"recordNumber\":2}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse CR line endings",
+    "op": "parse",
+    "flags": [],
+    "input": "a\rb\r",
+    "expected": "{\"records\":[{\"values\":[\"a\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"b\"],\"comment\":null,\"recordNumber\":2}],\"firstEndOfLine\":\"\\r\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse unclosed quote lenient-eof",
+    "op": "parse",
+    "flags": [
+      "--lenient-eof"
+    ],
+    "input": "\"unclosed",
+    "expected": "{\"records\":[{\"values\":[\"unclosed\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":null}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse unclosed quote error",
+    "op": "parse",
+    "flags": [],
+    "input": "\"unclosed",
+    "expected": "ERROR: Exception in thread \"main\" java.io.UncheckedIOException: org.apache.commons.csv.CSVException: (startline 1) EOF reached before encapsulated token finished\n\tat org.apache.commons.io.function.Uncheck.wrap(Uncheck.java:371)\n\tat org.apache.commons.io.function.Uncheck.get(Uncheck.java:215)\n\tat org.apache.commons.csv.CSVParser$CSVRecordIterator.getNextRecord(CSVParser.java:252)\n\tat org.apache.commons.csv.CSVParser$CSVRecordIterator.hasNext(CSVParser.java:266)\n\tat RefDriver.main(RefDriver.java:55)\nCaused by: org.apache.commons.csv.CSVException: (startline 1) EOF reached before encapsulated token finished\n\tat org.apache.commons.csv.Lexer.parseEncapsulatedToken(Lexer.java:393)\n\tat org.apache.commons.csv.Lexer.nextToken(Lexer.java:304)\n\tat org.apache.commons.csv.CSVParser.nextRecord(CSVParser.java:907)\n\tat org.apache.commons.io.function.Uncheck.get(Uncheck.java:213)\n\t... 3 more\n",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse quoted field with embedded CRLF",
+    "op": "parse",
+    "flags": [],
+    "input": "a,\"b\r\nc\",d\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\\r\\nc\",\"d\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse quoted field with embedded LF",
+    "op": "parse",
+    "flags": [],
+    "input": "\"a\nb\"\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\\nb\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "parse-parity"
+  },
+  {
+    "name": "parse comment line",
+    "op": "parse",
+    "flags": [
+      "--comment",
+      "#"
+    ],
+    "input": "# comment\r\na,b\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":\"comment\",\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse ignore surrounding spaces",
+    "op": "parse",
+    "flags": [
+      "--ignore-surrounding-spaces"
+    ],
+    "input": "a , b , c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse RFC4180 empty record in middle",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "RFC4180"
+    ],
+    "input": "a,b\r\n\r\nc,d\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"\"],\"comment\":null,\"recordNumber\":2},{\"values\":[\"c\",\"d\"],\"comment\":null,\"recordNumber\":3}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse RFC4180 quoted with comma and quote",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "RFC4180"
+    ],
+    "input": "\"a,b\",\"c\"\"d\"\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a,b\",\"c\\\"d\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse EXCEL basic",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "EXCEL"
+    ],
+    "input": "a,b\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse EXCEL trailing data after close quote",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "EXCEL"
+    ],
+    "input": "\"trailing data\"x,b\r\n",
+    "expected": "{\"records\":[{\"values\":[\"trailing datax\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse TDF basic",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "TDF"
+    ],
+    "input": "a\tb\tc\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse TDF trims spaces",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "TDF"
+    ],
+    "input": " a \t b \r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse MYSQL tab delimited LF",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "MYSQL"
+    ],
+    "input": "a\tb\tc\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse MYSQL null value",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "MYSQL"
+    ],
+    "input": "\\N\tb\n",
+    "expected": "{\"records\":[{\"values\":[null,\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse POSTGRESQL_CSV basic",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "POSTGRESQL_CSV"
+    ],
+    "input": "a,b,c\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse POSTGRESQL_CSV empty quoted field",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "POSTGRESQL_CSV"
+    ],
+    "input": "\"\",\"b\"\n",
+    "expected": "{\"records\":[{\"values\":[\"\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse POSTGRESQL_TEXT basic",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "POSTGRESQL_TEXT"
+    ],
+    "input": "a\tb\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse POSTGRESQL_TEXT null value",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "POSTGRESQL_TEXT"
+    ],
+    "input": "\\N\tb\n",
+    "expected": "{\"records\":[{\"values\":[null,\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse INFORMIX_UNLOAD pipe delimiter",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "INFORMIX_UNLOAD"
+    ],
+    "input": "a|b|c\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse INFORMIX_UNLOAD_CSV basic",
+    "op": "parse",
+    "flags": [
+      "--format",
+      "INFORMIX_UNLOAD_CSV"
+    ],
+    "input": "a,b,c\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse wrong delimiter treats whole line as one field",
+    "op": "parse",
+    "flags": [
+      "--delimiter",
+      ";"
+    ],
+    "input": "a,b,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a,b,c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse semicolon delimiter",
+    "op": "parse",
+    "flags": [
+      "--delimiter",
+      ";"
+    ],
+    "input": "a;b;c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse tab delimiter flag",
+    "op": "parse",
+    "flags": [
+      "--delimiter",
+      "\t"
+    ],
+    "input": "a\tb\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse pipe delimiter flag",
+    "op": "parse",
+    "flags": [
+      "--delimiter",
+      "|"
+    ],
+    "input": "a|b|c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse single-quote with double-quoted data",
+    "op": "parse",
+    "flags": [
+      "--quote",
+      "'"
+    ],
+    "input": "\"a\",\"b\",\"c\"\r\n",
+    "expected": "{\"records\":[{\"values\":[\"\\\"a\\\"\",\"\\\"b\\\"\",\"\\\"c\\\"\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse single-quote as quote char",
+    "op": "parse",
+    "flags": [
+      "--quote",
+      "'"
+    ],
+    "input": "'a','b'\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse backslash escape for delimiter",
+    "op": "parse",
+    "flags": [
+      "--escape",
+      "\\"
+    ],
+    "input": "a\\,b,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a,b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse backslash escape for quote char",
+    "op": "parse",
+    "flags": [
+      "--escape",
+      "\\"
+    ],
+    "input": "a\\\"b,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\\\"b\",\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse trim whitespace from fields",
+    "op": "parse",
+    "flags": [
+      "--trim"
+    ],
+    "input": " a , b \r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse ignore empty lines explicit",
+    "op": "parse",
+    "flags": [
+      "--ignore-empty-lines"
+    ],
+    "input": "\r\na,b\r\n\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse no-ignore empty lines",
+    "op": "parse",
+    "flags": [
+      "--no-ignore-empty-lines"
+    ],
+    "input": "\r\na,b\r\n\r\n",
+    "expected": "{\"records\":[{\"values\":[\"\"],\"comment\":null,\"recordNumber\":1},{\"values\":[\"a\",\"b\"],\"comment\":null,\"recordNumber\":2},{\"values\":[\"\"],\"comment\":null,\"recordNumber\":3}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse unicode latin extended",
+    "op": "parse",
+    "flags": [],
+    "input": "héllo,wörld\r\n",
+    "expected": "{\"records\":[{\"values\":[\"héllo\",\"wörld\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse unicode CJK",
+    "op": "parse",
+    "flags": [],
+    "input": "日本語,テスト\r\n",
+    "expected": "{\"records\":[{\"values\":[\"日本語\",\"テスト\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse doubled quote inside quoted field",
+    "op": "parse",
+    "flags": [],
+    "input": "\"quotes\"\"inside\",normal\r\n",
+    "expected": "{\"records\":[{\"values\":[\"quotes\\\"inside\",\"normal\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse trailing data flag accepts junk after close quote",
+    "op": "parse",
+    "flags": [
+      "--trailing-data"
+    ],
+    "input": "\"field\"trailing,b\r\n",
+    "expected": "{\"records\":[{\"values\":[\"fieldtrailing\",\"b\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "parse null string mapping",
+    "op": "parse",
+    "flags": [
+      "--null-string",
+      "NULL"
+    ],
+    "input": "a,NULL,c\r\n",
+    "expected": "{\"records\":[{\"values\":[\"a\",null,\"c\"],\"comment\":null,\"recordNumber\":1}],\"firstEndOfLine\":\"\\r\\n\"}",
+    "axis": "record-access"
+  },
+  {
+    "name": "print simple three fields",
+    "op": "print",
+    "flags": [],
+    "input": "[[\"a\",\"b\",\"c\"]]",
+    "expected": "a,b,c\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print field with space unquoted",
+    "op": "print",
+    "flags": [],
+    "input": "[[\"a\",\"b c\",\"d\"]]",
+    "expected": "a,b c,d\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print field with comma gets quoted",
+    "op": "print",
+    "flags": [],
+    "input": "[[\"a,b\",\"c\"]]",
+    "expected": "\"a,b\",c\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print field with double-quote gets escaped",
+    "op": "print",
+    "flags": [],
+    "input": "[[\"a\\\"b\",\"c\"]]",
+    "expected": "\"a\"\"b\",c\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print two records CRLF separated",
+    "op": "print",
+    "flags": [],
+    "input": "[[\"a\",\"b\"],[\"c\",\"d\"]]",
+    "expected": "a,b\r\nc,d\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print MYSQL format tab separated",
+    "op": "print",
+    "flags": [
+      "--format",
+      "MYSQL"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a\tb\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print TDF format",
+    "op": "print",
+    "flags": [
+      "--format",
+      "TDF"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a\tb\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print MYSQL null value",
+    "op": "print",
+    "flags": [
+      "--format",
+      "MYSQL"
+    ],
+    "input": "[[\"a\",null]]",
+    "expected": "a\t\\N\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print quote-mode ALL quotes every field",
+    "op": "print",
+    "flags": [
+      "--quote-mode",
+      "ALL"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "\"a\",\"b\"\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print quote-mode NONE without escape errors",
+    "op": "print",
+    "flags": [
+      "--quote-mode",
+      "NONE"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "ERROR: Exception in thread \"main\" java.lang.IllegalArgumentException: Quote mode set to NONE but no escape character is set\n\tat org.apache.commons.csv.CSVFormat.validate(CSVFormat.java:2697)\n\tat org.apache.commons.csv.CSVFormat.<init>(CSVFormat.java:1654)\n\tat org.apache.commons.csv.CSVFormat$Builder.get(CSVFormat.java:325)\n\tat RefDriver.main(RefDriver.java:48)\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print semicolon delimiter",
+    "op": "print",
+    "flags": [
+      "--delimiter",
+      ";"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a;b\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print trailing delimiter",
+    "op": "print",
+    "flags": [
+      "--trailing-delimiter"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a,b,\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print LF record separator",
+    "op": "print",
+    "flags": [
+      "--record-separator",
+      "\n"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a,b\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print NON_NUMERIC quotes string fields",
+    "op": "print",
+    "flags": [
+      "--quote-mode",
+      "NON_NUMERIC"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "\"a\",\"b\"\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print NON_NUMERIC still quotes numeric strings",
+    "op": "print",
+    "flags": [
+      "--quote-mode",
+      "NON_NUMERIC"
+    ],
+    "input": "[[\"a\",\"1\",\"2.5\"]]",
+    "expected": "\"a\",\"1\",\"2.5\"\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print INFORMIX_UNLOAD pipe separated",
+    "op": "print",
+    "flags": [
+      "--format",
+      "INFORMIX_UNLOAD"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a|b\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print POSTGRESQL_CSV always quotes",
+    "op": "print",
+    "flags": [
+      "--format",
+      "POSTGRESQL_CSV"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "\"a\",\"b\"\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print POSTGRESQL_CSV null is empty",
+    "op": "print",
+    "flags": [
+      "--format",
+      "POSTGRESQL_CSV"
+    ],
+    "input": "[[\"a\",null]]",
+    "expected": "\"a\",\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print ORACLE format",
+    "op": "print",
+    "flags": [
+      "--format",
+      "ORACLE"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a,b\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "print RFC4180 format",
+    "op": "print",
+    "flags": [
+      "--format",
+      "RFC4180"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a,b\r\n",
+    "axis": "print-parity"
+  },
+  {
+    "name": "format simple record no trailing newline",
+    "op": "format",
+    "flags": [],
+    "input": "[[\"a\",\"b\",\"c\"]]",
+    "expected": "a,b,c",
+    "axis": "format-api"
+  },
+  {
+    "name": "format field with comma gets quoted",
+    "op": "format",
+    "flags": [],
+    "input": "[[\"a,b\",\"c\"]]",
+    "expected": "\"a,b\",c",
+    "axis": "format-api"
+  },
+  {
+    "name": "format MYSQL tab delimited",
+    "op": "format",
+    "flags": [
+      "--format",
+      "MYSQL"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a\tb",
+    "axis": "format-api"
+  },
+  {
+    "name": "format quote-mode ALL",
+    "op": "format",
+    "flags": [
+      "--quote-mode",
+      "ALL"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "\"a\",\"b\"",
+    "axis": "format-api"
+  },
+  {
+    "name": "format TDF tab delimited",
+    "op": "format",
+    "flags": [
+      "--format",
+      "TDF"
+    ],
+    "input": "[[\"a\",\"b\"]]",
+    "expected": "a\tb",
+    "axis": "format-api"
+  }
+]

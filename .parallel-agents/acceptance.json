@@ -1,0 +1,12 @@
+[
+  {"id": "parse-parity",   "artifact": ".parallel-agents/tests/golden-result.json", "test": "parse-parity",
+   "note": "candidate parse output matches reference across formats + option matrix"},
+  {"id": "print-parity",   "artifact": ".parallel-agents/tests/golden-result.json", "test": "print-parity",
+   "note": "candidate print output matches reference across formats + quote modes"},
+  {"id": "format-parity",  "artifact": ".parallel-agents/tests/golden-result.json", "test": "format-parity",
+   "note": "CSVFormat.format(values) matches reference for a single record"},
+  {"id": "format-api",     "artifact": ".parallel-agents/tests/golden-result.json", "test": "format-api",
+   "note": "builder validation + predefined-format fields + getters match reference contract"},
+  {"id": "record-access",  "artifact": ".parallel-agents/tests/golden-result.json", "test": "record-access",
+   "note": "CSVRecord get/toMap/isConsistent/isSet/size incl. duplicate-header last-wins"}
+]
