@@ -143,16 +143,81 @@ fn build_format(spec: &FormatSpec) -> Result<CsvFormat, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
+fn run_bench_parse() -> Result<String, String> {
+    const B: usize = 500;
+    const R: usize = 7;
+
+    let input: ParseInput = serde_json::from_reader(std::io::stdin())
+        .map_err(|e| format!("Invalid JSON input: {}", e))?;
+
+    let format = build_format(&input.format)?;
+    let input_bytes: Vec<u8> = input.input.into_bytes();
+
+    // Warm-up: one full parse, discard result
+    {
+        let cursor = std::io::Cursor::new(input_bytes.clone());
+        let mut parser = CsvParser::new(cursor, format.clone())
+            .map_err(|e| e.to_string())?;
+        loop {
+            match parser.next_record() {
+                Ok(Some(_)) => {}
+                Ok(None) => break,
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    }
+
+    let mut samples_ms = [0f64; R];
+
+    for i in 0..R {
+        let start = std::time::Instant::now();
+        for _ in 0..B {
+            let bytes = input_bytes.clone();
+            let cursor = std::io::Cursor::new(bytes);
+            let mut parser = CsvParser::new(cursor, format.clone())
+                .map_err(|e| e.to_string())?;
+            loop {
+                match parser.next_record() {
+                    Ok(Some(_)) => {}
+                    Ok(None) => break,
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+        }
+        let elapsed = start.elapsed();
+        samples_ms[i] = elapsed.as_secs_f64() * 1000.0 / (B as f64);
+    }
+
+    // Compute median (R=7, index 3)
+    let mut sorted = samples_ms;
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let candidate_ms = sorted[R / 2];
+
+    let samples_vec: Vec<f64> = samples_ms.to_vec();
+    let output = serde_json::json!({
+        "candidate_ms": candidate_ms,
+        "samples_ms": samples_vec,
+        "iterations": 7,
+        "inner_iterations": 500,
+        "process_model": "in_process_amortized",
+        "spawn_floor_ms": 0,
+        "spawns_per_measurement": 1,
+    });
+
+    Ok(serde_json::to_string(&output).map_err(|e| e.to_string())?)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage: csv_tool <parse|print>");
+        eprintln!("Usage: csv_tool <parse|print|bench-parse>");
         process::exit(1);
     }
 
     let result = match args[1].as_str() {
         "parse" => run_parse(),
         "print" => run_print(),
+        "bench-parse" => run_bench_parse(),
         other => {
             eprintln!("Unknown subcommand: {}", other);
             process::exit(1);
