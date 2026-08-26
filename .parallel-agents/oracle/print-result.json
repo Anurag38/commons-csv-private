@@ -5,5 +5,11 @@
     "print-quotemodes": "pass",
     "print-escape": "pass",
     "print-null": "pass"
+  },
+  "detail": {
+    "print-basic": "8/8",
+    "print-quotemodes": "10/10",
+    "print-escape": "10/10",
+    "print-null": "6/6"
   }
 }

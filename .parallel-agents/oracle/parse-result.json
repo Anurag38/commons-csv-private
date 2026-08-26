@@ -12,5 +12,18 @@
     "parse-nullstring": "pass",
     "parse-edge": "pass",
     "record-api": "pass"
+  },
+  "detail": {
+    "parse-basic": "8/8",
+    "parse-quoting": "10/10",
+    "parse-escape": "10/10",
+    "parse-comments": "6/6",
+    "parse-spaces": "5/5",
+    "parse-emptylines": "5/5",
+    "parse-separators": "6/6",
+    "parse-headers": "10/10",
+    "parse-nullstring": "9/9",
+    "parse-edge": "7/7",
+    "record-api": "5/5"
   }
 }

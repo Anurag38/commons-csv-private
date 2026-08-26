@@ -3,14 +3,14 @@
   "criteria": {
     "perf-parse-throughput": "pass"
   },
-  "timing": [
-    {
-      "axis": "parse.throughput",
-      "reference_ms": 1064.39,
-      "candidate_ms": 87.49,
-      "spawn_floor_ms": 0,
-      "process_model": "amortized",
-      "iterations": 3
-    }
-  ]
+  "timing": {
+    "axis": "parse.throughput",
+    "reference_ms": 1064.39,
+    "candidate_ms": 811.45,
+    "max_ratio": 1.5,
+    "actual_ratio": 0.76,
+    "spawn_floor_ms": 0,
+    "process_model": "amortized",
+    "iterations": 3
+  }
 }

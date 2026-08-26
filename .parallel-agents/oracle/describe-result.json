@@ -3,5 +3,9 @@
   "criteria": {
     "fmt-predefined": "pass",
     "fmt-builder-validate": "pass"
+  },
+  "detail": {
+    "fmt-predefined": "12/12",
+    "fmt-builder-validate": "6/6"
   }
 }

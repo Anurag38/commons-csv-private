@@ -1,0 +1,6 @@
+{
+  "axis": "parse.throughput",
+  "reference_ms": 1064.39,
+  "iterations": 1,
+  "note": "java warm-median, in-process amortized"
+}

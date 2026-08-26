@@ -1,0 +1,2359 @@
+[
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b,c\n1,2,3\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": ""
+    },
+    "expected": {
+      "records": [],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "single\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "single"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b\n1,2\n3,4\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        },
+        {
+          "values": [
+            "3",
+            "4"
+          ],
+          "recordNumber": 3,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "RFC4180"
+      },
+      "input": "a,b\r\n1,2\r\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "TDF"
+      },
+      "input": "a\tb\tc\n1\t2\t3\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-basic",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b,c"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"hello world\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "hello world",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"a,b\",c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a,b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"say \"\"hi\"\"\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "say \"hi\"",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"line1\nline2\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "line1\nline2",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,\"b\r\nc\"\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b\r\nc"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"quoted with \"\"double\"\" quotes\"\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "quoted with \"double\" quotes"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "quote": null
+      },
+      "input": "\"not quoted\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "\"not quoted\"",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"\"\"\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "\"",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-quoting",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\"a\"\"b\"\"c\"\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\"b\"c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "a\\,b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a,b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "a\\nb,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\nb",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "MYSQL"
+      },
+      "input": "a\\,b\tc\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\\,b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "a\\\\b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\\b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "\"a\\\"b\",c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\"b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": null
+      },
+      "input": "a\\,b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\\",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "!"
+      },
+      "input": "a!,b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a,b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "\\N,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "\\N",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "a\\tc,d\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\tc",
+            "d"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-escape",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "input": "\"field with \\\"quote\\\"\",b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "field with \"quote\"",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "#"
+      },
+      "input": "# comment\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": "comment"
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "#"
+      },
+      "input": "a,b\n# inline comment\nc,d\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "c",
+            "d"
+          ],
+          "recordNumber": 2,
+          "comment": "inline comment"
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "#"
+      },
+      "input": "#\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": ""
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": null
+      },
+      "input": "# not a comment\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "# not a comment"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "!"
+      },
+      "input": "! comment\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": "comment"
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-comments",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "#"
+      },
+      "input": "# c1\n# c2\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": "c1\nc2"
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-spaces",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreSurroundingSpaces": true
+      },
+      "input": " a , b \n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-spaces",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreSurroundingSpaces": false
+      },
+      "input": " a , b \n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            " a ",
+            " b "
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-spaces",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "trim": true
+      },
+      "input": " a , b \n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-spaces",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreSurroundingSpaces": true
+      },
+      "input": "\" a b \",c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            " a b ",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-spaces",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a\t,\tb\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a\t",
+            "\tb"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-emptylines",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreEmptyLines": true
+      },
+      "input": "a,b\n\nc,d\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "c",
+            "d"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-emptylines",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreEmptyLines": false
+      },
+      "input": "a,b\n\nc,d\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            ""
+          ],
+          "recordNumber": 2,
+          "comment": null
+        },
+        {
+          "values": [
+            "c",
+            "d"
+          ],
+          "recordNumber": 3,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-emptylines",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\n\n\n"
+    },
+    "expected": {
+      "records": [],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-emptylines",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "ignoreEmptyLines": false
+      },
+      "input": "\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            ""
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-emptylines",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a\n\nb\n\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "b"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "delimiter": "|"
+      },
+      "input": "a|b|c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "TDF"
+      },
+      "input": "a\tb\tc\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "delimiter": ";"
+      },
+      "input": "a;b;c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "delimiter": "::"
+      },
+      "input": "a::b::c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "MYSQL"
+      },
+      "input": "a\tb\tc\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-separators",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": []
+      },
+      "input": "a,b,c\n1,2,3\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "b",
+        "c"
+      ],
+      "headerMap": {
+        "a": 0,
+        "b": 1,
+        "c": 2
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "input": "1,2,3\n4,5,6\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "4",
+            "5",
+            "6"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "x",
+        "y",
+        "z"
+      ],
+      "headerMap": {
+        "x": 0,
+        "y": 1,
+        "z": 2
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "skipHeaderRecord": true
+      },
+      "input": "a,b\n1,2\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "b"
+      ],
+      "headerMap": {
+        "a": 0,
+        "b": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "ignoreHeaderCase": true
+      },
+      "input": "A,B\n1,2\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "A",
+        "B"
+      ],
+      "headerMap": {
+        "A": 0,
+        "B": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "duplicateHeaderMode": "ALLOW_ALL"
+      },
+      "input": "a,a,b\n1,2,3\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "a",
+        "b"
+      ],
+      "headerMap": {
+        "a": 1,
+        "b": 2
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "duplicateHeaderMode": "ALLOW_EMPTY"
+      },
+      "input": ",a,b\n1,2,3\n"
+    },
+    "expected": {
+      "records": null,
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b\n1,2\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "allowMissingColumnNames": true
+      },
+      "input": "a,,c\n1,2,3\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2",
+            "3"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "",
+        "c"
+      ],
+      "headerMap": {
+        "a": 0,
+        "": 1,
+        "c": 2
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [
+          "a",
+          "b"
+        ],
+        "skipHeaderRecord": false
+      },
+      "input": "1,2\n3,4\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "3",
+            "4"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "b"
+      ],
+      "headerMap": {
+        "a": 0,
+        "b": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-headers",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "EXCEL",
+        "header": []
+      },
+      "input": "Name,Age\nAlice,30\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "Alice",
+            "30"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "Name",
+        "Age"
+      ],
+      "headerMap": {
+        "Name": 0,
+        "Age": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "NULL"
+      },
+      "input": "a,NULL,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            null,
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "MYSQL"
+      },
+      "input": "a,\\N,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a,\\N,c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": ""
+      },
+      "input": "a,,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            null,
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": null
+      },
+      "input": "NULL,a\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "NULL",
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "\\N"
+      },
+      "input": "\\N,a\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            null,
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "N/A"
+      },
+      "input": "N/A,a,N/A\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            null,
+            "a",
+            null
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "ORACLE"
+      },
+      "input": "a,,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "null"
+      },
+      "input": "null,NULL,a\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            null,
+            "NULL",
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-nullstring",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "POSTGRESQL_CSV"
+      },
+      "input": "a,\\N,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "\\N",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b,c\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "\n"
+    },
+    "expected": {
+      "records": [],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b\n\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "maxRows": 2
+      },
+      "input": "a\nb\nc\nd\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "b"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b,c,d,e,f,g,h,i,j\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "parse-edge",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "RFC4180"
+      },
+      "input": "a,b\r\nc,d\r\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "c",
+            "d"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "record-api",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [
+          "x",
+          "y"
+        ]
+      },
+      "input": "1,2\n3,4\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "3",
+            "4"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "x",
+        "y"
+      ],
+      "headerMap": {
+        "x": 0,
+        "y": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "record-api",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": []
+      },
+      "input": "a,b\n1,2\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "1",
+            "2"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        }
+      ],
+      "headerNames": [
+        "a",
+        "b"
+      ],
+      "headerMap": {
+        "a": 0,
+        "b": 1
+      },
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "record-api",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": "a,b\nc,d\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": null
+        },
+        {
+          "values": [
+            "c",
+            "d"
+          ],
+          "recordNumber": 2,
+          "comment": null
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "record-api",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "commentMarker": "#"
+      },
+      "input": "# this is a comment\na,b\n"
+    },
+    "expected": {
+      "records": [
+        {
+          "values": [
+            "a",
+            "b"
+          ],
+          "recordNumber": 1,
+          "comment": "this is a comment"
+        }
+      ],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": "\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "record-api",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "input": ""
+    },
+    "expected": {
+      "records": [],
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": null
+    }
+  }
+]

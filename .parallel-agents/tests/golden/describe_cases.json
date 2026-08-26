@@ -1,0 +1,505 @@
+[
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "DEFAULT"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": null,
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "EXCEL"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": null,
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": true,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": true,
+      "trailingData": true,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "RFC4180"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": null,
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "TDF"
+      }
+    },
+    "expected": {
+      "delimiterString": "\t",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": null,
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": true,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "MYSQL"
+      }
+    },
+    "expected": {
+      "delimiterString": "\t",
+      "quote": null,
+      "quoteMode": "ALL_NON_NULL",
+      "escape": "\\",
+      "commentMarker": null,
+      "nullString": "\\N",
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "ORACLE"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": "MINIMAL",
+      "escape": "\\",
+      "commentMarker": null,
+      "nullString": "\\N",
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": true,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "POSTGRESQL_CSV"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": "ALL_NON_NULL",
+      "escape": null,
+      "commentMarker": null,
+      "nullString": "",
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "POSTGRESQL_TEXT"
+      }
+    },
+    "expected": {
+      "delimiterString": "\t",
+      "quote": null,
+      "quoteMode": "ALL_NON_NULL",
+      "escape": "\\",
+      "commentMarker": null,
+      "nullString": "\\N",
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": false,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "INFORMIX_UNLOAD"
+      }
+    },
+    "expected": {
+      "delimiterString": "|",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": "\\",
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "INFORMIX_UNLOAD_CSV"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": null,
+      "escape": null,
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "MONGODB_CSV"
+      }
+    },
+    "expected": {
+      "delimiterString": ",",
+      "quote": "\"",
+      "quoteMode": "MINIMAL",
+      "escape": "\"",
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-predefined",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "MONGODB_TSV"
+      }
+    },
+    "expected": {
+      "delimiterString": "\t",
+      "quote": "\"",
+      "quoteMode": "MINIMAL",
+      "escape": "\"",
+      "commentMarker": null,
+      "nullString": null,
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "DEFAULT",
+        "quote": ","
+      }
+    },
+    "expected": {
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "#",
+        "commentMarker": "#"
+      }
+    },
+    "expected": {
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "NONE",
+        "escape": null,
+        "quote": null
+      }
+    },
+    "expected": {
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "duplicateHeaderMode": "DISALLOW"
+      },
+      "input": "a,a\n1,2\n"
+    },
+    "expected": {
+      "records": null,
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "parse",
+      "format": {
+        "base": "DEFAULT",
+        "header": [],
+        "duplicateHeaderMode": "ALLOW_EMPTY"
+      },
+      "input": "a,a\n1,2\n"
+    },
+    "expected": {
+      "records": null,
+      "headerNames": null,
+      "headerMap": null,
+      "firstEndOfLine": null,
+      "error": {
+        "kind": "illegal_argument",
+        "type": "IllegalArgumentException"
+      }
+    }
+  },
+  {
+    "axis": "fmt-builder-validate",
+    "request": {
+      "op": "describe",
+      "format": {
+        "base": "DEFAULT",
+        "delimiter": "|",
+        "quote": "'",
+        "escape": "\\",
+        "commentMarker": "!",
+        "nullString": "NULL"
+      }
+    },
+    "expected": {
+      "delimiterString": "|",
+      "quote": "'",
+      "quoteMode": null,
+      "escape": "\\",
+      "commentMarker": "!",
+      "nullString": "NULL",
+      "recordSeparator": "\r\n",
+      "ignoreEmptyLines": true,
+      "ignoreSurroundingSpaces": false,
+      "trim": false,
+      "trailingDelimiter": false,
+      "skipHeaderRecord": false,
+      "allowMissingColumnNames": false,
+      "ignoreHeaderCase": false,
+      "duplicateHeaderMode": "ALLOW_ALL",
+      "lenientEof": false,
+      "trailingData": false,
+      "maxRows": 0,
+      "header": null,
+      "error": null
+    }
+  }
+]

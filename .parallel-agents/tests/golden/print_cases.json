@@ -1,0 +1,685 @@
+[
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a,b,c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a,b\r\nc,d\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": []
+    },
+    "expected": {
+      "output": "",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "RFC4180"
+      },
+      "records": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a,b\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "TDF"
+      },
+      "records": [
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\tb\tc\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "delimiter": "|"
+      },
+      "records": [
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a|b|c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a,b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-basic",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          ""
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "ALL"
+      },
+      "records": [
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\",\"b\",\"c\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "ALL_NON_NULL"
+      },
+      "records": [
+        [
+          "a",
+          null,
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\",,\"c\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "MINIMAL"
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a,b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "NON_NUMERIC"
+      },
+      "records": [
+        [
+          "a",
+          "1",
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\",\"1\",\"b\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "NONE",
+        "escape": "\\"
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\\,b,c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "ALL"
+      },
+      "records": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\",\"b\"\r\n\"c\",\"d\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "MINIMAL"
+      },
+      "records": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a,b\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "ALL_NON_NULL"
+      },
+      "records": [
+        [
+          "a",
+          "b",
+          null
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\",\"b\",\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "NON_NUMERIC"
+      },
+      "records": [
+        [
+          "123",
+          "abc",
+          "45.6"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"123\",\"abc\",\"45.6\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-quotemodes",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "EXCEL"
+      },
+      "records": [
+        [
+          "a",
+          "b,c",
+          "d"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a,\"b,c\",d\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a,b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "MYSQL"
+      },
+      "records": [
+        [
+          "a\tb",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\\\tb\tc\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\",
+        "quoteMode": "NONE",
+        "quote": null
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\\,b,c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "records": [
+        [
+          "a\"b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\\\"b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "records": [
+        [
+          "a\\b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\\\\b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "!"
+      },
+      "records": [
+        [
+          "a,b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a,b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\"
+      },
+      "records": [
+        [
+          "line1\nline2",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"line1\nline2\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "escape": "\\",
+        "quoteMode": "NONE",
+        "quote": null
+      },
+      "records": [
+        [
+          "a\tb",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\tb,c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          "a\"b",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\"a\"\"b\",c\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-escape",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "POSTGRESQL_TEXT"
+      },
+      "records": [
+        [
+          "a\tb",
+          "c"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "a\\\tb\tc\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT"
+      },
+      "records": [
+        [
+          null,
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": ",b\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "NULL"
+      },
+      "records": [
+        [
+          null,
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "NULL,b\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "MYSQL"
+      },
+      "records": [
+        [
+          null,
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\\N\tb\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "N/A"
+      },
+      "records": [
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    "expected": {
+      "output": "N/A,N/A\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "quoteMode": "ALL_NON_NULL"
+      },
+      "records": [
+        [
+          null,
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": ",\"b\"\r\n",
+      "error": null
+    }
+  },
+  {
+    "axis": "print-null",
+    "request": {
+      "op": "print",
+      "format": {
+        "base": "DEFAULT",
+        "nullString": "\\N"
+      },
+      "records": [
+        [
+          null,
+          "b"
+        ]
+      ]
+    },
+    "expected": {
+      "output": "\\N,b\r\n",
+      "error": null
+    }
+  }
+]

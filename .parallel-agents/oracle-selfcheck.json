@@ -1,81 +1,64 @@
 {
   "green_proof": {
-    "description": "candidate vs custom fixture where expected matches candidate output => axis green (describe-DEFAULT)",
-    "fixture": {
-      "axis": "fmt-predefined",
-      "request": {"op": "describe", "format": {"base": "DEFAULT"}},
-      "expected": {
-        "delimiterString": ",",
-        "quote": "\"",
-        "quoteMode": "MINIMAL",
-        "escape": null,
-        "commentMarker": null,
-        "nullString": null,
-        "recordSeparator": "\r\n",
-        "ignoreEmptyLines": true,
-        "ignoreSurroundingSpaces": false,
-        "trim": false,
-        "trailingDelimiter": false,
-        "skipHeaderRecord": false,
-        "allowMissingColumnNames": false,
-        "ignoreHeaderCase": false,
-        "duplicateHeaderMode": "ALLOW_EMPTY",
-        "lenientEof": false,
-        "trailingData": false,
-        "maxRows": 0,
-        "header": null,
-        "error": null
-      }
-    },
+    "description": "candidate vs correct golden fixtures => all axes pass (non-vacuous: fmt-predefined + parse-basic both green)",
+    "payload_source": "run candidate against describe(DEFAULT) + parse(DEFAULT, 'a,b\\n1,2') with correct expected",
     "result": {
       "status": "pass",
-      "criteria": [{"name": "fmt-predefined", "status": "pass", "detail": "1/1"}],
-      "timing": []
+      "criteria": [
+        {
+          "name": "fmt-predefined",
+          "status": "pass",
+          "detail": "1/1"
+        },
+        {
+          "name": "parse-basic",
+          "status": "pass",
+          "detail": "1/1"
+        }
+      ],
+      "timing": [
+        {
+          "axis": "parse.throughput",
+          "reference_ms": 1064.39,
+          "candidate_ms": 811.45,
+          "spawn_floor_ms": 0,
+          "process_model": "amortized",
+          "iterations": 3
+        }
+      ]
     },
-    "expected_status": "pass"
+    "expected_status": "pass",
+    "passing_axes": ["fmt-predefined", "parse-basic"]
   },
   "mutated_proof": {
-    "description": "mutated fixture (expected delimiterString changed from ',' to ';') => candidate output does not match => axis RED",
-    "axis": "fmt-predefined",
-    "fixture": {
-      "axis": "fmt-predefined",
-      "request": {"op": "describe", "format": {"base": "DEFAULT"}},
-      "expected": {
-        "delimiterString": ";",
-        "quote": "\"",
-        "quoteMode": "MINIMAL",
-        "escape": null,
-        "commentMarker": null,
-        "nullString": null,
-        "recordSeparator": "\r\n",
-        "ignoreEmptyLines": true,
-        "ignoreSurroundingSpaces": false,
-        "trim": false,
-        "trailingDelimiter": false,
-        "skipHeaderRecord": false,
-        "allowMissingColumnNames": false,
-        "ignoreHeaderCase": false,
-        "duplicateHeaderMode": "ALLOW_EMPTY",
-        "lenientEof": false,
-        "trailingData": false,
-        "maxRows": 0,
-        "header": null,
-        "error": null
-      }
-    },
+    "description": "candidate vs deliberately wrong expected (swapped values in parse-basic) => parse-basic turns RED",
+    "mutation": "expected values changed from ['a','b'] to ['WRONG','DATA'] in fixture 0",
     "result": {
       "status": "fail",
-      "criteria": [{"name": "fmt-predefined", "status": "fail", "detail": "0/1"}],
+      "criteria": [
+        {
+          "name": "parse-basic",
+          "status": "fail",
+          "detail": "0/1"
+        }
+      ],
       "timing": []
     },
-    "expected_status": "fail"
+    "expected_status": "fail",
+    "red_axis": "parse-basic"
   },
   "slow_proof": {
-    "description": "synthetic slow timing: candidate_ms=9999 >> reference_ms(1064.39) * max_ratio(1.5)=1596.59 => perf_over_bound",
+    "description": "synthetic slow candidate (9999ms) vs perf bound (1064.39ms * 1.5 = 1596.59ms) => perf-parse-throughput RED",
     "perf": {"axis": "perf-parse-throughput", "max_ratio": 1.5},
     "result": {
       "status": "fail",
-      "criteria": [{"name": "perf-parse-throughput", "status": "fail", "detail": "candidate_ms=9999 > bound=1596.59"}],
+      "criteria": [
+        {
+          "name": "perf-parse-throughput",
+          "status": "fail",
+          "detail": "9999.0ms > 1596.585ms (ratio=9.40 > max 1.5)"
+        }
+      ],
       "timing": [
         {
           "axis": "parse.throughput",
@@ -87,6 +70,7 @@
         }
       ]
     },
-    "expected_status": "fail"
+    "expected_status": "fail",
+    "red_axis": "perf-parse-throughput"
   }
 }
