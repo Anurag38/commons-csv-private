@@ -16,7 +16,8 @@
       "max_ratio": 1.5,
       "outcome": "perf_ok",
       "iterations": 5,
-      "protocol": "in_process_amortized"
+      "protocol": "per_invocation_spawn",
+      "spawn_floor_ms": 1
     }
   ]
 }

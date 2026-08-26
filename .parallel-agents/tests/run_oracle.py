@@ -148,6 +148,18 @@ def main():
             max_ratio = 1.5
             with open(corpus_path) as f:
                 corpus = f.read()
+            # Measure spawn floor: trivial input (negligible parse work)
+            floor_times = []
+            trivial_cases = [{"op": "parse", "format": {"base": "DEFAULT", "header": []}, "input": "a,b\n1,2"}]
+            for _ in range(7):
+                t0 = time.time()
+                try:
+                    run_candidate(binary, trivial_cases)
+                    floor_times.append((time.time() - t0) * 1000)
+                except Exception:
+                    pass
+            spawn_floor_ms = round(statistics.median(floor_times)) if floor_times else 0
+
             times = []
             for _ in range(5):
                 cases = [{"op": "parse", "format": {"base": "DEFAULT", "header": []}, "input": corpus}]
@@ -168,7 +180,8 @@ def main():
                 "max_ratio": max_ratio,
                 "outcome": outcome,
                 "iterations": 5,
-                "protocol": "in_process_amortized",
+                "protocol": "per_invocation_spawn",
+                "spawn_floor_ms": spawn_floor_ms,
             }
             if candidate_median_ms < 0 or candidate_median_ms > ref_ms * max_ratio:
                 perf_status = "fail"
