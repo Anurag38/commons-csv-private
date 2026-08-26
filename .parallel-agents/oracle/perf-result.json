@@ -1,13 +1,17 @@
 {
   "status": "pass",
-  "criteria": {
-    "perf-parse-throughput": "pass"
-  },
+  "criteria": [
+    {
+      "name": "perf-parse-throughput",
+      "status": "pass",
+      "detail": "406.37ms <= 1596.585ms (ratio 0.382 <= 1.5)"
+    }
+  ],
   "timing": [
     {
       "axis": "perf-parse-throughput",
-      "candidate_median_ms": 406.37,
-      "reference_median_ms": 1064.39,
+      "candidate_ms": 406.37,
+      "reference_ms": 1064.39,
       "ratio": 0.382,
       "max_ratio": 1.5,
       "outcome": "perf_ok",

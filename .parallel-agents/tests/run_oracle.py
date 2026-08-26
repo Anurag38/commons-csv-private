@@ -162,8 +162,8 @@ def main():
             outcome = "perf_ok" if (candidate_median_ms >= 0 and candidate_median_ms <= ref_ms * max_ratio) else "perf_over_bound"
             timing_entry = {
                 "axis": "perf-parse-throughput",
-                "candidate_median_ms": round(candidate_median_ms, 2),
-                "reference_median_ms": ref_ms,
+                "candidate_ms": round(candidate_median_ms, 2),
+                "reference_ms": ref_ms,
                 "ratio": ratio,
                 "max_ratio": max_ratio,
                 "outcome": outcome,
