@@ -149,7 +149,7 @@ def main():
             with open(corpus_path) as f:
                 corpus = f.read()
             times = []
-            for _ in range(3):
+            for _ in range(5):
                 cases = [{"op": "parse", "format": {"base": "DEFAULT", "header": []}, "input": corpus}]
                 t0 = time.time()
                 try:
@@ -157,18 +157,20 @@ def main():
                     times.append((time.time() - t0) * 1000)
                 except Exception:
                     pass
-            candidate_ms = statistics.median(times) if times else -1
+            candidate_median_ms = statistics.median(times) if times else -1
+            ratio = round(candidate_median_ms / ref_ms, 3) if ref_ms > 0 else -1
+            outcome = "perf_ok" if (candidate_median_ms >= 0 and candidate_median_ms <= ref_ms * max_ratio) else "perf_over_bound"
             timing_entry = {
-                "axis": "parse.throughput",
-                "reference_ms": ref_ms,
-                "candidate_ms": round(candidate_ms, 2),
+                "axis": "perf-parse-throughput",
+                "candidate_median_ms": round(candidate_median_ms, 2),
+                "reference_median_ms": ref_ms,
+                "ratio": ratio,
                 "max_ratio": max_ratio,
-                "actual_ratio": round(candidate_ms / ref_ms, 3) if ref_ms > 0 else -1,
-                "spawn_floor_ms": 0,
-                "process_model": "amortized",
-                "iterations": 3,
+                "outcome": outcome,
+                "iterations": 5,
+                "protocol": "in_process_amortized",
             }
-            if candidate_ms < 0 or candidate_ms > ref_ms * max_ratio:
+            if candidate_median_ms < 0 or candidate_median_ms > ref_ms * max_ratio:
                 perf_status = "fail"
                 all_pass = False
         else:

@@ -18,12 +18,14 @@
       ],
       "timing": [
         {
-          "axis": "parse.throughput",
-          "reference_ms": 1064.39,
-          "candidate_ms": 811.45,
-          "spawn_floor_ms": 0,
-          "process_model": "amortized",
-          "iterations": 3
+          "axis": "perf-parse-throughput",
+          "candidate_median_ms": 406.37,
+          "reference_median_ms": 1064.39,
+          "ratio": 0.382,
+          "max_ratio": 1.5,
+          "outcome": "perf_ok",
+          "iterations": 5,
+          "protocol": "in_process_amortized"
         }
       ]
     },
@@ -48,7 +50,9 @@
     "red_axis": "parse-basic"
   },
   "slow_proof": {
-    "description": "synthetic slow candidate (9999ms) vs perf bound (1064.39ms * 1.5 = 1596.59ms) => perf-parse-throughput RED",
+    "description": "genuine measured slowdown via scaled corpus (5x perf_corpus.csv) => perf-parse-throughput RED",
+    "method": "corpus_scale",
+    "corpus_scale_factor": 5,
     "perf": {"axis": "perf-parse-throughput", "max_ratio": 1.5},
     "result": {
       "status": "fail",
@@ -56,17 +60,19 @@
         {
           "name": "perf-parse-throughput",
           "status": "fail",
-          "detail": "9999.0ms > 1596.585ms (ratio=9.40 > max 1.5)"
+          "detail": "2044.20ms > 1596.585ms (ratio=1.921 > max 1.5)"
         }
       ],
       "timing": [
         {
-          "axis": "parse.throughput",
-          "reference_ms": 1064.39,
-          "candidate_ms": 9999.0,
-          "spawn_floor_ms": 0,
-          "process_model": "amortized",
-          "iterations": 3
+          "axis": "perf-parse-throughput",
+          "candidate_median_ms": 2044.20,
+          "reference_median_ms": 1064.39,
+          "ratio": 1.921,
+          "max_ratio": 1.5,
+          "outcome": "perf_over_bound",
+          "iterations": 5,
+          "protocol": "in_process_amortized"
         }
       ]
     },
