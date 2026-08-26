@@ -1,0 +1,11 @@
+[package]
+name = "commons_csv"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "csv_cli"
+path = "src/bin/csv_cli.rs"
+
+[profile.release]
+opt-level = 3

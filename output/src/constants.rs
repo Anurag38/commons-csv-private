@@ -1,0 +1,13 @@
+pub const COMMA: char = ',';
+pub const CR: char = '\r';
+pub const LF: char = '\n';
+pub const CRLF: &str = "\r\n";
+pub const TAB: char = '\t';
+pub const PIPE: char = '|';
+pub const BACKSLASH: char = '\\';
+pub const SP: char = ' ';
+pub const COMMENT: char = '#';
+pub const DOUBLE_QUOTE: char = '"';
+pub const SQL_NULL_STRING: &str = "\\N";
+pub const EMPTY: &str = "";
+pub const UNDEFINED: Option<char> = None;
