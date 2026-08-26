@@ -14,3 +14,5 @@
 #   limitations under the License.
 
 * text=auto
+# PA scaffold hygiene (W-49): .gitignore auto-unions -- concurrent appends merge, never conflict
+.gitignore merge=union

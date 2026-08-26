@@ -1,2 +1,4 @@
 /output/target/
 /output/Cargo.lock
+
+.parallel-agents/

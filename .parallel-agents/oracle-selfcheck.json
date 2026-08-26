@@ -1,0 +1,92 @@
+{
+  "green_proof": {
+    "description": "candidate vs custom fixture where expected matches candidate output => axis green (describe-DEFAULT)",
+    "fixture": {
+      "axis": "fmt-predefined",
+      "request": {"op": "describe", "format": {"base": "DEFAULT"}},
+      "expected": {
+        "delimiterString": ",",
+        "quote": "\"",
+        "quoteMode": "MINIMAL",
+        "escape": null,
+        "commentMarker": null,
+        "nullString": null,
+        "recordSeparator": "\r\n",
+        "ignoreEmptyLines": true,
+        "ignoreSurroundingSpaces": false,
+        "trim": false,
+        "trailingDelimiter": false,
+        "skipHeaderRecord": false,
+        "allowMissingColumnNames": false,
+        "ignoreHeaderCase": false,
+        "duplicateHeaderMode": "ALLOW_EMPTY",
+        "lenientEof": false,
+        "trailingData": false,
+        "maxRows": 0,
+        "header": null,
+        "error": null
+      }
+    },
+    "result": {
+      "status": "pass",
+      "criteria": [{"name": "fmt-predefined", "status": "pass", "detail": "1/1"}],
+      "timing": []
+    },
+    "expected_status": "pass"
+  },
+  "mutated_proof": {
+    "description": "mutated fixture (expected delimiterString changed from ',' to ';') => candidate output does not match => axis RED",
+    "axis": "fmt-predefined",
+    "fixture": {
+      "axis": "fmt-predefined",
+      "request": {"op": "describe", "format": {"base": "DEFAULT"}},
+      "expected": {
+        "delimiterString": ";",
+        "quote": "\"",
+        "quoteMode": "MINIMAL",
+        "escape": null,
+        "commentMarker": null,
+        "nullString": null,
+        "recordSeparator": "\r\n",
+        "ignoreEmptyLines": true,
+        "ignoreSurroundingSpaces": false,
+        "trim": false,
+        "trailingDelimiter": false,
+        "skipHeaderRecord": false,
+        "allowMissingColumnNames": false,
+        "ignoreHeaderCase": false,
+        "duplicateHeaderMode": "ALLOW_EMPTY",
+        "lenientEof": false,
+        "trailingData": false,
+        "maxRows": 0,
+        "header": null,
+        "error": null
+      }
+    },
+    "result": {
+      "status": "fail",
+      "criteria": [{"name": "fmt-predefined", "status": "fail", "detail": "0/1"}],
+      "timing": []
+    },
+    "expected_status": "fail"
+  },
+  "slow_proof": {
+    "description": "synthetic slow timing: candidate_ms=9999 >> reference_ms(1064.39) * max_ratio(1.5)=1596.59 => perf_over_bound",
+    "perf": {"axis": "perf-parse-throughput", "max_ratio": 1.5},
+    "result": {
+      "status": "fail",
+      "criteria": [{"name": "perf-parse-throughput", "status": "fail", "detail": "candidate_ms=9999 > bound=1596.59"}],
+      "timing": [
+        {
+          "axis": "parse.throughput",
+          "reference_ms": 1064.39,
+          "candidate_ms": 9999.0,
+          "spawn_floor_ms": 0,
+          "process_model": "amortized",
+          "iterations": 3
+        }
+      ]
+    },
+    "expected_status": "fail"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "status": "pass",
+  "criteria": {
+    "parse-basic": "pass",
+    "parse-quoting": "pass",
+    "parse-escape": "pass",
+    "parse-comments": "pass",
+    "parse-spaces": "pass",
+    "parse-emptylines": "pass",
+    "parse-separators": "pass",
+    "parse-headers": "pass",
+    "parse-nullstring": "pass",
+    "parse-edge": "pass",
+    "record-api": "pass"
+  }
+}

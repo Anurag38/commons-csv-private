@@ -1,17 +1,23 @@
-use crate::{CsvFormat, ExtendedBufferedReader, Token, TokenType, CsvError, CR, LF, CRLF};
+use crate::{CsvFormat, ExtendedBufferedReader, Token, TokenType, CsvError, CR, LF};
+use crate::reader::CharState;
 
 pub struct Lexer {
     pub(crate) format: CsvFormat,
     pub(crate) reader: ExtendedBufferedReader,
     pub(crate) first_eol: Option<String>,
+    /// delimiter as Vec<char> for multi-char support
     delimiter: Vec<char>,
+    /// escape char, None if not set
     escape: Option<char>,
+    /// quote char, None if not set
     quote_char: Option<char>,
+    /// comment marker, None if not set
     comment_start: Option<char>,
     ignore_surrounding_spaces: bool,
     ignore_empty_lines: bool,
     lenient_eof: bool,
     trailing_data: bool,
+    /// Whether the last token was ended by a delimiter (used for EOF detection).
     is_last_token_delimiter: bool,
 }
 
@@ -24,6 +30,7 @@ pub fn new(format: &CsvFormat, reader: ExtendedBufferedReader) -> Lexer {
     let ignore_empty_lines = format.ignore_empty_lines();
     let lenient_eof = format.lenient_eof();
     let trailing_data = format.trailing_data();
+
     Lexer {
         format: format.clone(),
         reader,
@@ -42,83 +49,91 @@ pub fn new(format: &CsvFormat, reader: ExtendedBufferedReader) -> Lexer {
 
 impl Lexer {
     pub fn next_token(&mut self, token: &mut Token) -> Result<(), CsvError> {
-        // Get the last read char (required for empty line detection)
-        let mut last_char = self.reader.get_last_char();
-        let mut last_was_eof = self.reader.last_was_eof();
-        // Read next char
-        let mut c = self.reader.read();
-        let mut c_eof = self.reader.last_was_eof();
-        // Check EOL
-        let mut eol = self.read_end_of_line(c)?;
+        // Get the last read char state (needed for empty line detection)
+        let mut last_state = self.reader.last_state;
+
+        // Read the next char
+        let mut c_opt = self.reader.read();
+        // Check for EOL
+        let mut eol = self.read_end_of_line(c_opt)?;
 
         // Empty line detection: eol AND (last char was EOL or beginning)
         if self.ignore_empty_lines {
-            while eol && self.is_start_of_line(last_char, last_was_eof) {
-                last_char = c;
-                last_was_eof = c_eof;
-                c = self.reader.read();
-                c_eof = self.reader.last_was_eof();
-                eol = self.read_end_of_line(c)?;
-                // reached EOF without any content
-                if c.is_none() && c_eof {
+            while eol && last_state.is_start_of_line() {
+                // Advance: what we just read (c_opt) becomes the new lastChar
+                last_state = match c_opt {
+                    None => CharState::Eof,
+                    Some(ch) => CharState::Ch(ch),
+                };
+                c_opt = self.reader.read();
+                eol = self.read_end_of_line(c_opt)?;
+                // reached EOF without content
+                if c_opt.is_none() {
                     token.ttype = TokenType::Eof;
                     return Ok(());
                 }
             }
         }
 
-        // Did we reach EOF during the last iteration already?
-        if self.is_end_of_file(last_char, last_was_eof)
-            || (!self.is_last_token_delimiter && self.is_end_of_file(c, c_eof))
-        {
+        // Did we reach EOF during last iteration?
+        // Java: isEndOfFile(lastChar) || !isLastTokenDelimiter && isEndOfFile(c)
+        if last_state.is_eof() || (!self.is_last_token_delimiter && c_opt.is_none()) {
             token.ttype = TokenType::Eof;
             return Ok(());
         }
 
-        if self.is_start_of_line(last_char, last_was_eof) && self.is_comment_start(c) {
-            let line = self.reader.read_line();
-            match line {
-                None => {
-                    token.ttype = TokenType::Eof;
-                    return Ok(());
-                }
-                Some(l) => {
-                    let comment = l.trim().to_string();
-                    token.content.push_str(&comment);
-                    token.ttype = TokenType::Comment;
-                    return Ok(());
+        // Comment line detection
+        if last_state.is_start_of_line() {
+            if let Some(cs) = self.comment_start {
+                if c_opt == Some(cs) {
+                    let line = self.reader.read_line();
+                    match line {
+                        None => {
+                            token.ttype = TokenType::Eof;
+                            return Ok(());
+                        }
+                        Some(l) => {
+                            let comment = l.trim().to_string();
+                            token.content.push_str(&comment);
+                            token.ttype = TokenType::Comment;
+                            return Ok(());
+                        }
+                    }
                 }
             }
         }
 
-        // Main token loop
+        // Main token parsing loop
         while token.ttype == TokenType::Invalid {
-            let mut delimiter_matched = false;
+            let mut is_delimiter = false;
 
-            // Ignore whitespace at beginning of token
+            // Skip surrounding spaces at beginning of token
             if self.ignore_surrounding_spaces {
-                while c.map(|ch| ch.is_whitespace()).unwrap_or(false) && !eol {
-                    if self.is_delimiter(c)? {
-                        delimiter_matched = true;
+                while c_opt.map_or(false, |c| c.is_whitespace()) && !eol {
+                    if self.is_delimiter(c_opt)? {
+                        is_delimiter = true;
                         break;
                     }
-                    c = self.reader.read();
-                    c_eof = self.reader.last_was_eof();
-                    eol = self.read_end_of_line(c)?;
+                    c_opt = self.reader.read();
+                    eol = self.read_end_of_line(c_opt)?;
                 }
             }
 
-            if delimiter_matched || self.is_delimiter(c)? {
+            if is_delimiter || self.is_delimiter(c_opt)? {
+                // empty token → TOKEN("")
                 token.ttype = TokenType::Token;
             } else if eol {
+                // empty token → EORECORD
                 token.ttype = TokenType::EoRecord;
-            } else if self.is_quote_char(c) {
+            } else if self.is_quote_char(c_opt) {
                 self.parse_encapsulated_token(token)?;
-            } else if self.is_end_of_file(c, c_eof) {
+            } else if c_opt.is_none() {
+                // EOF
                 token.ttype = TokenType::Eof;
                 token.is_ready = true;
             } else {
-                self.parse_simple_token(token, c)?;
+                // simple token
+                self.parse_simple_token(token, c_opt.unwrap())?;
             }
         }
 
@@ -133,94 +148,75 @@ impl Lexer {
         self.reader.get_line_number()
     }
 
-    fn is_delimiter(&mut self, c: Option<char>) -> Result<bool, CsvError> {
+    // ---- private helpers ----
+
+    fn is_delimiter(&mut self, c_opt: Option<char>) -> Result<bool, CsvError> {
         self.is_last_token_delimiter = false;
-        if c != self.delimiter.first().copied() {
+        let c = match c_opt {
+            None => return Ok(false),
+            Some(ch) => ch,
+        };
+        if c != self.delimiter[0] {
             return Ok(false);
         }
         if self.delimiter.len() == 1 {
             self.is_last_token_delimiter = true;
             return Ok(true);
         }
-        // Multi-char delimiter: peek the remaining chars
-        let n = self.delimiter.len() - 1;
-        let mut buf = vec!['\0'; n];
-        self.reader.peek_buf(&mut buf);
-        for i in 0..n {
-            if buf[i] != self.delimiter[i + 1] {
+        // Multi-char delimiter: peek at remaining chars
+        let remaining = self.delimiter.len() - 1;
+        let mut peek_buf = vec!['\0'; remaining];
+        self.reader.peek_buf(&mut peek_buf);
+        for i in 0..remaining {
+            if peek_buf[i] != self.delimiter[i + 1] {
                 return Ok(false);
             }
         }
-        // Consume the rest
-        let ok = self.reader.read_n(n);
-        self.is_last_token_delimiter = ok;
-        Ok(ok)
+        // Consume the remaining delimiter chars
+        let count = self.reader.read_buf(&mut peek_buf);
+        self.is_last_token_delimiter = count.is_some();
+        Ok(self.is_last_token_delimiter)
     }
 
-    fn is_escape_delimiter(&mut self) -> bool {
-        let n = 2 * self.delimiter.len() - 1;
-        let mut buf = vec!['\0'; n];
+    fn is_escape_delimiter(&mut self) -> Result<bool, CsvError> {
+        let esc = match self.escape {
+            None => return Ok(false),
+            Some(e) => e,
+        };
+        let len = 2 * self.delimiter.len() - 1;
+        let mut buf = vec!['\0'; len];
         self.reader.peek_buf(&mut buf);
-        if buf.is_empty() || buf[0] != self.delimiter[0] {
-            return false;
+        if buf[0] != self.delimiter[0] {
+            return Ok(false);
         }
         for i in 1..self.delimiter.len() {
-            let esc_ch = self.escape.unwrap_or('\0');
-            if buf[2 * i] != self.delimiter[i] || buf[2 * i - 1] != esc_ch {
-                return false;
+            if buf[2 * i] != self.delimiter[i] || buf[2 * i - 1] != esc {
+                return Ok(false);
             }
         }
-        self.reader.read_n(n)
+        let count = self.reader.read_buf(&mut buf);
+        Ok(count.is_some())
     }
 
-    fn is_quote_char(&self, c: Option<char>) -> bool {
-        c.is_some() && c == self.quote_char
-    }
-
-    fn is_escape(&self, c: Option<char>) -> bool {
-        c.is_some() && c == self.escape
-    }
-
-    fn is_comment_start(&self, c: Option<char>) -> bool {
-        c.is_some() && c == self.comment_start
-    }
-
-    fn is_meta_char(&self, c: Option<char>) -> bool {
-        c.is_some() && (c == self.escape || c == self.quote_char || c == self.comment_start)
-    }
-
-    /// Returns true if c is a start-of-line character (CR, LF, or UNDEFINED).
-    /// Note: EOF is NOT a start-of-line (Java: UNDEFINED yes, EOF no).
-    fn is_start_of_line(&self, c: Option<char>, is_eof: bool) -> bool {
-        c == Some(CR) || c == Some(LF) || (c.is_none() && !is_eof)
-    }
-
-    fn is_end_of_file(&self, c: Option<char>, is_eof: bool) -> bool {
-        c.is_none() && is_eof
-    }
-
-    /// Reads end of line. Consumes LF after CR (CRLF → counts as one EOL).
-    /// Sets first_eol. Returns true if EOL was encountered.
-    fn read_end_of_line(&mut self, c: Option<char>) -> Result<bool, CsvError> {
-        if c == Some(CR) && self.reader.peek() == Some(LF) {
-            self.reader.read();
-            if self.first_eol.is_none() {
-                self.first_eol = Some(CRLF.to_string());
-            }
-            return Ok(true);
+    fn is_quote_char(&self, c_opt: Option<char>) -> bool {
+        match (c_opt, self.quote_char) {
+            (Some(c), Some(q)) => c == q,
+            _ => false,
         }
-        if self.first_eol.is_none() {
-            if c == Some(LF) {
-                self.first_eol = Some(LF.to_string());
-            } else if c == Some(CR) {
-                self.first_eol = Some(CR.to_string());
-            }
-        }
-        Ok(c == Some(LF) || c == Some(CR))
     }
 
-    /// Read the escape sequence after the escape char has been consumed.
-    /// Returns Ok(Some(c)) for a mapped char, Ok(None) to signal "append raw", Err for error.
+    fn is_escape_char(&self, c_opt: Option<char>) -> bool {
+        match (c_opt, self.escape) {
+            (Some(c), Some(e)) => c == e,
+            _ => false,
+        }
+    }
+
+    fn is_meta_char(&self, c: char) -> bool {
+        self.escape == Some(c) || self.quote_char == Some(c) || self.comment_start == Some(c)
+    }
+
+    /// Reads an escaped character. Returns the unescaped char or None if invalid.
     fn read_escape(&mut self) -> Result<Option<char>, CsvError> {
         let ch = self.reader.read();
         match ch {
@@ -232,10 +228,10 @@ impl Lexer {
             Some(c) if c == CR || c == LF || c == '\x0C' || c == '\t' || c == '\x08' => Ok(Some(c)),
             None => Err(CsvError::Csv("EOF while processing escape sequence".to_string())),
             Some(c) => {
-                if self.is_meta_char(Some(c)) {
+                if self.is_meta_char(c) {
                     Ok(Some(c))
                 } else {
-                    // Unexpected char - return None to signal "append escape + last char"
+                    // Unexpected char after escape — return None (caller handles it)
                     Ok(None)
                 }
             }
@@ -243,67 +239,78 @@ impl Lexer {
     }
 
     fn append_next_escaped_char(&mut self, token: &mut Token) -> Result<(), CsvError> {
-        if self.is_escape_delimiter() {
-            let delim = self.delimiter.clone();
-            for c in &delim {
-                token.content.push(*c);
-            }
+        if self.is_escape_delimiter()? {
+            let delim: String = self.delimiter.iter().collect();
+            token.content.push_str(&delim);
         } else {
-            let result = self.read_escape()?;
-            match result {
+            let unescaped = self.read_escape()?;
+            match unescaped {
                 None => {
-                    // append escape + last char
-                    if let Some(esc) = self.escape {
-                        token.content.push(esc);
-                    }
-                    if let Some(last) = self.reader.get_last_char() {
-                        token.content.push(last);
-                    }
+                    // unexpected char after escape
+                    let esc = self.escape.unwrap_or('\\');
+                    let last = self.reader.last_char.unwrap_or('\0');
+                    token.content.push(esc);
+                    token.content.push(last);
                 }
-                Some(c) => {
-                    token.content.push(c);
-                }
+                Some(c) => token.content.push(c),
             }
         }
         Ok(())
+    }
+
+    /// Greedily reads \n, \r, \r\n. Returns true if a line terminator was seen.
+    fn read_end_of_line(&mut self, c_opt: Option<char>) -> Result<bool, CsvError> {
+        let c = match c_opt {
+            None => return Ok(false),
+            Some(ch) => ch,
+        };
+        if c == CR && self.reader.peek() == Some(LF) {
+            self.reader.read();
+            if self.first_eol.is_none() {
+                self.first_eol = Some("\r\n".to_string());
+            }
+        } else if self.first_eol.is_none() {
+            if c == LF {
+                self.first_eol = Some("\n".to_string());
+            } else if c == CR {
+                self.first_eol = Some("\r".to_string());
+            }
+        }
+        Ok(c == LF || c == CR)
     }
 
     fn parse_encapsulated_token(&mut self, token: &mut Token) -> Result<(), CsvError> {
         token.is_quoted = true;
         let start_line = self.get_current_line_number();
         loop {
-            let c = self.reader.read();
-            let c_eof = self.reader.last_was_eof();
-            if self.is_quote_char(c) {
-                if self.is_quote_char(self.reader.peek()) {
-                    // doubled quote → append one quote
-                    let ch = self.reader.read();
-                    if let Some(qc) = ch {
-                        token.content.push(qc);
+            let c_opt = self.reader.read();
+            if self.is_quote_char(c_opt) {
+                if self.is_quote_char(Some(self.reader.peek().unwrap_or('\0'))) {
+                    // doubled quote → single quote in content
+                    let c = self.reader.read();
+                    if let Some(ch) = c {
+                        token.content.push(ch);
                     }
                 } else {
-                    // closing quote reached; skip optional whitespace until delimiter/EOL/EOF
+                    // closing quote — skip whitespace until delimiter/EOL/EOF
                     loop {
-                        let c2 = self.reader.read();
-                        let c2_eof = self.reader.last_was_eof();
-                        if self.is_delimiter(c2)? {
+                        let nc = self.reader.read();
+                        if self.is_delimiter(nc)? {
                             token.ttype = TokenType::Token;
                             return Ok(());
                         }
-                        if self.is_end_of_file(c2, c2_eof) {
+                        if nc.is_none() {
                             token.ttype = TokenType::Eof;
                             token.is_ready = true;
                             return Ok(());
                         }
-                        if self.read_end_of_line(c2)? {
+                        if self.read_end_of_line(nc)? {
                             token.ttype = TokenType::EoRecord;
                             return Ok(());
                         }
                         if self.trailing_data {
-                            if let Some(ch) = c2 {
-                                token.content.push(ch);
-                            }
-                        } else if !c2.map(|ch| ch.is_whitespace()).unwrap_or(false) {
+                            token.content.push(nc.unwrap());
+                        } else if !nc.unwrap().is_whitespace() {
                             return Err(CsvError::Csv(format!(
                                 "Invalid character between encapsulated token and delimiter at line: {}, position: {}",
                                 self.get_current_line_number(),
@@ -312,9 +319,9 @@ impl Lexer {
                         }
                     }
                 }
-            } else if self.is_escape(c) {
+            } else if self.is_escape_char(c_opt) {
                 self.append_next_escaped_char(token)?;
-            } else if self.is_end_of_file(c, c_eof) {
+            } else if c_opt.is_none() {
                 if self.lenient_eof {
                     token.ttype = TokenType::Eof;
                     token.is_ready = true;
@@ -325,24 +332,19 @@ impl Lexer {
                     start_line
                 )));
             } else {
-                if let Some(ch) = c {
-                    token.content.push(ch);
-                }
+                token.content.push(c_opt.unwrap());
             }
         }
     }
 
-    fn parse_simple_token(&mut self, token: &mut Token, ch: Option<char>) -> Result<(), CsvError> {
-        // ch is guaranteed non-EOF when called from next_token
-        let mut cur = ch;
-        let mut cur_is_eof = false; // ch is always Some(char) on first entry
+    fn parse_simple_token(&mut self, token: &mut Token, first_char: char) -> Result<(), CsvError> {
+        let mut cur = Some(first_char);
         loop {
-            // Check EOL first (readEndOfLine may consume a second char for CRLF)
             if self.read_end_of_line(cur)? {
                 token.ttype = TokenType::EoRecord;
                 break;
             }
-            if self.is_end_of_file(cur, cur_is_eof) {
+            if cur.is_none() {
                 token.ttype = TokenType::Eof;
                 token.is_ready = true;
                 break;
@@ -351,15 +353,13 @@ impl Lexer {
                 token.ttype = TokenType::Token;
                 break;
             }
-            if self.is_escape(cur) {
+            // not a terminator
+            if self.is_escape_char(cur) {
                 self.append_next_escaped_char(token)?;
             } else {
-                if let Some(c) = cur {
-                    token.content.push(c);
-                }
+                token.content.push(cur.unwrap());
             }
             cur = self.reader.read();
-            cur_is_eof = self.reader.last_was_eof();
         }
 
         if self.ignore_surrounding_spaces {

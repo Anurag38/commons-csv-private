@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "criteria": {
+    "print-basic": "pass",
+    "print-quotemodes": "pass",
+    "print-escape": "pass",
+    "print-null": "pass"
+  }
+}

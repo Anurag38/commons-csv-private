@@ -1,0 +1,39 @@
+{
+  "sub_oracles": [
+    {"label": "describe", "result": ".parallel-agents/oracle/describe-result.json"},
+    {"label": "parse", "result": ".parallel-agents/oracle/parse-result.json"},
+    {"label": "print", "result": ".parallel-agents/oracle/print-result.json"},
+    {"label": "perf", "result": ".parallel-agents/oracle/perf-result.json"}
+  ],
+  "covered_axes": [
+    "fmt-predefined",
+    "fmt-builder-validate",
+    "parse-basic",
+    "parse-quoting",
+    "parse-escape",
+    "parse-comments",
+    "parse-spaces",
+    "parse-emptylines",
+    "parse-separators",
+    "parse-headers",
+    "parse-nullstring",
+    "parse-edge",
+    "record-api",
+    "print-basic",
+    "print-quotemodes",
+    "print-escape",
+    "print-null"
+  ],
+  "perf_axes": [
+    {
+      "axis": "perf-parse-throughput",
+      "max_ratio": 1.5,
+      "derivation": {
+        "reference_warm_median_ms": 1064.39,
+        "multiplier": 1.5,
+        "protocol": "in_process_amortized"
+      }
+    }
+  ],
+  "perf_build": {"profile": "release"}
+}
