@@ -26,7 +26,8 @@
           "outcome": "perf_ok",
           "iterations": 5,
           "protocol": "per_invocation_spawn",
-          "spawn_floor_ms": 1
+          "spawn_floor_ms": 1,
+          "spawns_per_measurement": 1
         }
       ]
     },
@@ -74,7 +75,8 @@
           "outcome": "perf_over_bound",
           "iterations": 5,
           "protocol": "per_invocation_spawn",
-          "spawn_floor_ms": 1
+          "spawn_floor_ms": 1,
+          "spawns_per_measurement": 1
         }
       ]
     },

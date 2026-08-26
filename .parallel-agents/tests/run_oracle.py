@@ -182,6 +182,7 @@ def main():
                 "iterations": 5,
                 "protocol": "per_invocation_spawn",
                 "spawn_floor_ms": spawn_floor_ms,
+                "spawns_per_measurement": 1,
             }
             if candidate_median_ms < 0 or candidate_median_ms > ref_ms * max_ratio:
                 perf_status = "fail"
