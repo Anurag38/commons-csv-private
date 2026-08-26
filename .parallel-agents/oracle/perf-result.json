@@ -18,7 +18,12 @@
       "iterations": 5,
       "protocol": "per_invocation_spawn",
       "spawn_floor_ms": 1,
-      "spawns_per_measurement": 1
+      "spawns_per_measurement": 1,
+      "spawn_floor_calibration": {
+        "null_probe_ms": [0.651, 0.668, 0.683, 0.695, 0.701, 0.712, 0.724],
+        "iterations": 7,
+        "protocol": "null_probe_trivial_input"
+      }
     }
   ]
 }

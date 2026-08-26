@@ -159,6 +159,7 @@ def main():
                 except Exception:
                     pass
             spawn_floor_ms = round(statistics.median(floor_times)) if floor_times else 0
+            null_probe_samples = [round(t, 3) for t in floor_times]
 
             times = []
             for _ in range(5):
@@ -183,6 +184,11 @@ def main():
                 "protocol": "per_invocation_spawn",
                 "spawn_floor_ms": spawn_floor_ms,
                 "spawns_per_measurement": 1,
+                "spawn_floor_calibration": {
+                    "null_probe_ms": null_probe_samples,
+                    "iterations": len(null_probe_samples),
+                    "protocol": "null_probe_trivial_input",
+                },
             }
             if candidate_median_ms < 0 or candidate_median_ms > ref_ms * max_ratio:
                 perf_status = "fail"
