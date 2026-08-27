@@ -58,6 +58,8 @@ impl CsvFormat {
         CsvFormatBuilder::default()
             .set_ignore_empty_lines(false)
             .set_allow_missing_column_names(true)
+            .set_trailing_data(true)
+            .set_lenient_eof(true)
             .build()
     }
 
@@ -102,6 +104,7 @@ impl CsvFormat {
             .set_ignore_empty_lines(false)
             .set_null_string(Some("".to_string()))
             .set_quote_mode(Some(QuoteMode::AllNonNull))
+            .set_record_separator(Some("\n".to_string()))
             .build()
     }
 
@@ -120,8 +123,10 @@ impl CsvFormat {
     /// MongoDB CSV format.
     pub fn mongodb_csv() -> CsvFormat {
         CsvFormatBuilder::default()
-            .set_ignore_empty_lines(false)
-            .set_allow_missing_column_names(true)
+            .set_delimiter(",")
+            .set_escape_character(Some('"'))
+            .set_quote_character(Some('"'))
+            .set_quote_mode(Some(QuoteMode::Minimal))
             .build()
     }
 
@@ -129,8 +134,10 @@ impl CsvFormat {
     pub fn mongodb_tsv() -> CsvFormat {
         CsvFormatBuilder::default()
             .set_delimiter("\t")
-            .set_ignore_empty_lines(false)
-            .set_allow_missing_column_names(true)
+            .set_escape_character(Some('"'))
+            .set_quote_character(Some('"'))
+            .set_quote_mode(Some(QuoteMode::Minimal))
+            .set_skip_header_record(false)
             .build()
     }
 
@@ -379,6 +386,8 @@ impl CsvFormat {
     /// Writes a value surrounded by the quote character, doubling any internal quotes.
     fn write_quoted(&self, value: &str, buf: &mut String) {
         let quote = self.quote_character.unwrap_or('"');
+        // Pre-reserve: value.len() chars + 2 quotes + potential extra quote chars
+        buf.reserve(value.len() + 2);
         buf.push(quote);
         for ch in value.chars() {
             if ch == quote {
