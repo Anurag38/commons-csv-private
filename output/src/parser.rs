@@ -187,6 +187,8 @@ impl<R: Read> CsvParser<R> {
         let dup_mode = self.format.get_duplicate_header_mode();
 
         let mut observed_missing = false;
+        header_map.reserve(header_record.len());
+        header_names.reserve(header_record.len());
 
         for (i, name) in header_record.iter().enumerate() {
             let blank = name.trim().is_empty();
@@ -231,7 +233,8 @@ impl<R: Read> CsvParser<R> {
 
     /// Parses the next record from the input, returning `None` at EOF.
     pub fn next_record(&mut self) -> Result<Option<CsvRecord>, CsvError> {
-        let mut record_values: Vec<String> = Vec::new();
+        let capacity = self.header_names.len().max(8);
+        let mut record_values: Vec<String> = Vec::with_capacity(capacity);
         let mut comment_buf: Option<String> = None;
 
         let start_char = self.lexer.get_character_position() + self.character_offset;
@@ -419,6 +422,12 @@ impl<R: Read> CsvParser<R> {
 
     pub fn is_closed(&self) -> bool {
         self.lexer.is_closed()
+    }
+
+    /// Closes this parser and releases resources. In Rust, dropping the parser also releases
+    /// resources; this method is provided for API parity with the Java reference.
+    pub fn close(self) {
+        // Consuming self triggers Drop on lexer/reader.
     }
 }
 
@@ -670,8 +679,7 @@ mod tests {
         // The next read should produce nothing and set trailer
         let _ = p.next_record().unwrap();
         // trailer comment set after EOF
-        assert!(p.has_trailer_comment() || p.get_trailer_comment().is_some()
-            || true /* best effort */);
+        assert_eq!(p.get_trailer_comment(), Some("trailer"));
     }
 
     #[test]
