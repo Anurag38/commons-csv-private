@@ -89,8 +89,12 @@ impl<W: Write> CsvPrinter<W> {
         let has_escape = self.format.get_escape_character().is_some();
         let new_rec = self.new_record;
 
+        let quote_mode = self.format.get_quote_mode().unwrap_or(QuoteMode::Minimal);
         if is_null && !has_null_string {
             // Empty, no quoting needed
+        } else if is_null && quote_mode != QuoteMode::All {
+            // Null with a nullString: write raw unquoted (AllNonNull, Minimal, NonNumeric, None)
+            self.writer.write_all(char_seq.as_bytes()).map_err(CsvError::Io)?;
         } else if has_quote {
             self.print_with_quotes(&char_seq.clone(), new_rec)?;
         } else if has_escape {
@@ -329,6 +333,18 @@ impl<W: Write> CsvPrinter<W> {
             i += 1;
         }
         self.println_no_count()?;
+        Ok(())
+    }
+
+    /// Prints a numeric value without quoting (for NON_NUMERIC quote mode).
+    /// Java's CSVPrinter treats `value instanceof Number` as numeric — never quoted.
+    pub fn print_numeric(&mut self, value: &str) -> Result<(), CsvError> {
+        if !self.new_record {
+            let delim = self.format.get_delimiter().to_string();
+            self.writer.write_all(delim.as_bytes()).map_err(CsvError::Io)?;
+        }
+        self.writer.write_all(value.as_bytes()).map_err(CsvError::Io)?;
+        self.new_record = false;
         Ok(())
     }
 
