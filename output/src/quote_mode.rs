@@ -1,5 +1,5 @@
 /// Enumerates quoting behavior when writing CSV.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum QuoteMode {
     /// Quotes all fields.
     All,

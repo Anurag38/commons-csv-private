@@ -1,5 +1,5 @@
 /// Enumerates how duplicate header fields should be handled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DuplicateHeaderMode {
     /// Allows all duplicate headers.
     AllowAll,
