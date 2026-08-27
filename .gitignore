@@ -1,3 +1,4 @@
 /output/target/
 /output/Cargo.lock
 Cargo.lock
+output/target_local/
