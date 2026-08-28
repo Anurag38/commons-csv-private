@@ -1,0 +1,23 @@
+[package]
+name = "commons_csv"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "commons_csv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "csvtool"
+path = "src/bin/csvtool.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+
+[features]
+default = ["csvtool-bin"]
+csvtool-bin = ["serde", "serde_json"]
+
+[profile.release]
+opt-level = 3
