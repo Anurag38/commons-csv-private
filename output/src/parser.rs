@@ -101,24 +101,32 @@ impl<R: Read> CSVParser<R> {
             format_header
         };
 
-        // Build name → index mapping
+        // Build name → index mapping (always store original-case keys)
         let mut map: HashMap<String, usize> = HashMap::new();
+        // Auxiliary set for case-insensitive duplicate detection when ignore_case is set
+        let mut seen_lower: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut names_ordered: Vec<String> = Vec::new();
         for (i, header) in header_record.iter().enumerate() {
-            let key = if ignore_case {
-                header.to_lowercase()
-            } else {
-                header.clone()
-            };
             let empty_header = header.trim().is_empty();
-            if map.contains_key(&key) && (!empty_header || !allow_missing) {
+            // Duplicate detection
+            let is_dup = if ignore_case {
+                let lower = header.to_lowercase();
+                let dup = seen_lower.contains(&lower);
+                if !dup {
+                    seen_lower.insert(lower);
+                }
+                dup
+            } else {
+                map.contains_key(header.as_str())
+            };
+            if is_dup && (!empty_header || !allow_missing) {
                 return Err(CsvError::InvalidFormat(format!(
                     "The header contains a duplicate name: \"{}\" in {:?}",
                     header, header_record
                 )));
             }
-            if !map.contains_key(&key) {
-                map.insert(key, i);
+            if !is_dup {
+                map.insert(header.clone(), i);
             }
             names_ordered.push(header.clone());
         }
@@ -213,6 +221,7 @@ impl<R: Read> CSVParser<R> {
             comment,
             start_char_position,
             self.record_number,
+            self.format.get_ignore_header_case(),
         );
         Ok(Some(record))
     }
@@ -239,19 +248,8 @@ impl<R: Read> CSVParser<R> {
     /// Returns the header map (header name → column index), or `None`.
     pub fn header_map(&self) -> Option<HashMap<String, usize>> {
         self.header_map.as_ref().map(|arc| {
-            // Return a copy in column order (matching Java's LinkedHashMap copy)
-            let mut ordered: HashMap<String, usize> = HashMap::new();
-            for (i, name) in self.header_names.iter().enumerate() {
-                let key = if self.format.get_ignore_header_case() {
-                    name.to_lowercase()
-                } else {
-                    name.clone()
-                };
-                if let Some(&idx) = arc.get(&key) {
-                    ordered.insert(name.clone(), idx);
-                }
-            }
-            ordered
+            // Arc now holds original-case keys; return a copy
+            arc.as_ref().clone()
         })
     }
 
@@ -447,7 +445,21 @@ mod tests {
             .with_header(vec![])
             .with_ignore_header_case(true);
         let mut p = parse_str("Name,Age\nAlice,30", fmt).unwrap();
+        // header_map keys must be original-case
         let hm = p.header_map().unwrap();
-        assert!(hm.contains_key("Name") || hm.contains_key("name"));
+        assert!(hm.contains_key("Name"), "expected original-case key 'Name', got {:?}", hm);
+        assert!(hm.contains_key("Age"), "expected original-case key 'Age', got {:?}", hm);
+        assert!(!hm.contains_key("name"), "should not have lowercase key 'name'");
+        // record lookups must be case-insensitive and to_map must yield original-case keys
+        let rec = p.next_record().unwrap().unwrap();
+        assert_eq!(rec.get_by_name("name"), Some("Alice"));
+        assert_eq!(rec.get_by_name("NAME"), Some("Alice"));
+        assert_eq!(rec.get_by_name("Name"), Some("Alice"));
+        assert!(rec.is_mapped("name"));
+        assert!(rec.is_mapped("NAME"));
+        assert!(rec.is_set("age"));
+        let rm = rec.to_map();
+        assert!(rm.contains_key("Name"), "to_map must use original-case keys, got {:?}", rm);
+        assert!(rm.contains_key("Age"), "to_map must use original-case keys, got {:?}", rm);
     }
 }

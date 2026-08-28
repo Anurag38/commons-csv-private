@@ -18,7 +18,7 @@ use std::sync::Arc;
 pub struct CSVRecord {
     /// Field values; `None` represents a null value (matched via `nullString`).
     values: Vec<Option<String>>,
-    /// Shared header mapping: header name → column index.
+    /// Shared header mapping: header name → column index (original-case keys).
     header_map: Option<Arc<HashMap<String, usize>>>,
     /// Comment attached to this record (from a preceding comment line).
     comment: Option<String>,
@@ -28,6 +28,8 @@ pub struct CSVRecord {
     record_number: i64,
     /// Whether this record is mutable.
     mutable: bool,
+    /// Whether header name lookups should be case-insensitive.
+    ignore_case: bool,
 }
 
 impl CSVRecord {
@@ -38,6 +40,7 @@ impl CSVRecord {
         comment: Option<String>,
         character_position: i64,
         record_number: i64,
+        ignore_case: bool,
     ) -> Self {
         CSVRecord {
             values,
@@ -46,7 +49,26 @@ impl CSVRecord {
             character_position,
             record_number,
             mutable: false,
+            ignore_case,
         }
+    }
+
+    // ──────────────────── internal helpers ────────────────────
+
+    /// Look up `name` in the header map, optionally case-insensitively.
+    fn lookup_index(&self, name: &str) -> Option<usize> {
+        let map = self.header_map.as_ref()?;
+        if let Some(&idx) = map.get(name) {
+            return Some(idx);
+        }
+        if self.ignore_case {
+            for (k, &idx) in map.iter() {
+                if k.eq_ignore_ascii_case(name) {
+                    return Some(idx);
+                }
+            }
+        }
+        None
     }
 
     // ──────────────────── accessors ────────────────────
@@ -74,7 +96,7 @@ impl CSVRecord {
         let map = self.header_map.as_ref().unwrap_or_else(|| {
             panic!("No header mapping was specified, the record values can't be accessed by name")
         });
-        let idx = map.get(name).copied().unwrap_or_else(|| {
+        let idx = self.lookup_index(name).unwrap_or_else(|| {
             let keys: Vec<&str> = map.keys().map(|s| s.as_str()).collect();
             let keys_str = format!("[{}]", keys.join(", "));
             panic!(
@@ -129,18 +151,13 @@ impl CSVRecord {
 
     /// Returns `true` if the given header name is mapped to a column.
     pub fn is_mapped(&self, name: &str) -> bool {
-        self.header_map
-            .as_ref()
-            .map(|m| m.contains_key(name))
-            .unwrap_or(false)
+        self.lookup_index(name).is_some()
     }
 
     /// Returns `true` if the given header name is mapped and the index is within the
     /// values bounds (mirrors Java `isSet`).
     pub fn is_set(&self, name: &str) -> bool {
-        self.header_map
-            .as_ref()
-            .and_then(|m| m.get(name).copied())
+        self.lookup_index(name)
             .map(|idx| idx < self.values.len())
             .unwrap_or(false)
     }
@@ -199,7 +216,7 @@ impl CSVRecord {
             let map = self.header_map.as_ref().unwrap_or_else(|| {
                 panic!("No header mapping was specified, the record values can't be accessed by name")
             });
-            *map.get(name).unwrap_or_else(|| {
+            self.lookup_index(name).unwrap_or_else(|| {
                 let keys: Vec<&str> = map.keys().map(|s| s.as_str()).collect();
                 panic!("Mapping for {} not found, expected one of {:?}", name, keys);
             })
