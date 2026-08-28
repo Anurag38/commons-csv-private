@@ -76,9 +76,10 @@ impl CSVRecord {
         });
         let idx = map.get(name).copied().unwrap_or_else(|| {
             let keys: Vec<&str> = map.keys().map(|s| s.as_str()).collect();
+            let keys_str = format!("[{}]", keys.join(", "));
             panic!(
-                "Mapping for {} not found, expected one of {:?}",
-                name, keys
+                "Mapping for {} not found, expected one of {}",
+                name, keys_str
             );
         });
         if idx >= self.values.len() {
@@ -273,10 +274,7 @@ impl<'a> IntoIterator for &'a CSVRecord {
 impl fmt::Display for CSVRecord {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Matches Java: CSVRecord [comment=..., mapping=..., recordNumber=..., values=[...]]
-        let comment_str = match &self.comment {
-            Some(c) => c.clone(),
-            None => "null".to_string(),
-        };
+        let comment_str = self.comment.as_deref().unwrap_or("null");
         let mapping_str = match &self.header_map {
             Some(m) => {
                 let mut pairs: Vec<String> =
