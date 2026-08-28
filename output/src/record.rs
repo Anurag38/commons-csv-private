@@ -7,15 +7,13 @@
 //! Ported from `org.apache.commons.csv.CSVRecord` and `CSVMutableRecord`.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
-use crate::Result;
 
 /// A CSV record: an ordered sequence of field values with optional header mapping.
 ///
-/// Records may be mutable (supporting `withValue`) or immutable (the default after
-/// parsing). Immutability is enforced at runtime: mutable operations on an immutable
-/// record return a new owned record; immutable operations on a mutable record return
-/// a new immutable record.
+/// Records may be mutable or immutable. Immutable records return mutable copies
+/// from `with_value`/`with_comment`; mutable records mutate in-place and return self.
 #[derive(Debug, Clone)]
 pub struct CSVRecord {
     /// Field values; `None` represents a null value (matched via `nullString`).
@@ -33,8 +31,7 @@ pub struct CSVRecord {
 }
 
 impl CSVRecord {
-    /// Creates a new record from raw field values, a header map, an optional comment,
-    /// character position, and record number.
+    /// Creates a new immutable record.
     pub fn new(
         values: Vec<Option<String>>,
         header_map: Option<Arc<HashMap<String, usize>>>,
@@ -52,22 +49,52 @@ impl CSVRecord {
         }
     }
 
-    /// Returns the value at the given enum ordinal index.
-    pub fn get_by_enum(&self, e: usize) -> &str {
-        unimplemented!()
-    }
+    // ──────────────────── accessors ────────────────────
 
     /// Returns the value at the given column index.
     ///
     /// # Panics
     /// Panics if `i` is out of range (mirrors Java `ArrayIndexOutOfBoundsException`).
-    pub fn get(&self, i: usize) -> &str {
-        unimplemented!()
+    pub fn get(&self, i: usize) -> Option<&str> {
+        self.values[i].as_deref()
     }
 
-    /// Returns the value for the given header name, or `None` if not mapped.
+    /// Returns the raw `Option<&str>` at the given column index without bounds-panicking.
+    pub fn get_opt(&self, i: usize) -> Option<Option<&str>> {
+        self.values.get(i).map(|v| v.as_deref())
+    }
+
+    /// Returns the value for the given header name.
+    ///
+    /// # Errors (via panic matching Java behaviour)
+    /// - Panics with an `IllegalStateException`-style message when no header mapping was set.
+    /// - Panics with an `IllegalArgumentException`-style message when `name` is not in
+    ///   the mapping, or when the resolved index is out of range.
     pub fn get_by_name(&self, name: &str) -> Option<&str> {
-        unimplemented!()
+        let map = self.header_map.as_ref().unwrap_or_else(|| {
+            panic!("No header mapping was specified, the record values can't be accessed by name")
+        });
+        let idx = map.get(name).copied().unwrap_or_else(|| {
+            let keys: Vec<&str> = map.keys().map(|s| s.as_str()).collect();
+            panic!(
+                "Mapping for {} not found, expected one of {:?}",
+                name, keys
+            );
+        });
+        if idx >= self.values.len() {
+            panic!(
+                "Index for header '{}' is {} but CSVRecord only has {} values!",
+                name,
+                idx,
+                self.values.len()
+            );
+        }
+        self.values[idx].as_deref()
+    }
+
+    /// Returns the value at the given enum (via `Display`) column name.
+    pub fn get_by_enum<E: fmt::Display>(&self, e: &E) -> Option<&str> {
+        self.get_by_name(&e.to_string())
     }
 
     /// Returns the character position of the start of this record in the input stream.
@@ -90,35 +117,31 @@ impl CSVRecord {
         self.record_number
     }
 
-    /// Returns `true` if the number of fields equals the number of headers (if headers
-    /// are defined), or `true` if no headers are defined.
+    /// Returns `true` if no header mapping was set, or the mapping size equals the
+    /// number of values (mirrors Java `isConsistent`).
     pub fn is_consistent(&self) -> bool {
-        unimplemented!()
+        match &self.header_map {
+            None => true,
+            Some(m) => m.len() == self.values.len(),
+        }
     }
 
     /// Returns `true` if the given header name is mapped to a column.
     pub fn is_mapped(&self, name: &str) -> bool {
-        unimplemented!()
+        self.header_map
+            .as_ref()
+            .map(|m| m.contains_key(name))
+            .unwrap_or(false)
     }
 
-    /// Returns `true` if the given header name is mapped and the value is non-null.
+    /// Returns `true` if the given header name is mapped and the index is within the
+    /// values bounds (mirrors Java `isSet`).
     pub fn is_set(&self, name: &str) -> bool {
-        unimplemented!()
-    }
-
-    /// Returns an iterator over all field values (null values as empty string).
-    pub fn iter(&self) -> impl Iterator<Item = &str> {
-        self.values.iter().map(|v| v.as_deref().unwrap_or(""))
-    }
-
-    /// Returns an immutable copy of this record.
-    pub fn immutable(&self) -> CSVRecord {
-        unimplemented!()
-    }
-
-    /// Returns a mutable copy of this record.
-    pub fn mutable(&self) -> CSVRecord {
-        unimplemented!()
+        self.header_map
+            .as_ref()
+            .and_then(|m| m.get(name).copied())
+            .map(|idx| idx < self.values.len())
+            .unwrap_or(false)
     }
 
     /// Returns the number of fields in this record.
@@ -126,45 +149,153 @@ impl CSVRecord {
         self.values.len()
     }
 
-    /// Returns a `HashMap` of header name to value for this record.
+    /// Returns `true` if this record is mutable.
+    pub fn is_mutable(&self) -> bool {
+        self.mutable
+    }
+
+    // ──────────────────── mutation / copy ────────────────────
+
+    /// Returns a mutable copy of this record (or `self` if already mutable).
+    pub fn mutable(self) -> CSVRecord {
+        if self.mutable {
+            self
+        } else {
+            CSVRecord {
+                mutable: true,
+                ..self
+            }
+        }
+    }
+
+    /// Returns an immutable copy of this record (or `self` if already immutable).
+    pub fn immutable(self) -> CSVRecord {
+        if !self.mutable {
+            self
+        } else {
+            CSVRecord {
+                mutable: false,
+                ..self
+            }
+        }
+    }
+
+    /// Returns a record with the value at `index` replaced by `value`.
+    ///
+    /// If immutable → returns a new mutable copy with the change applied.
+    /// If already mutable → mutates in place and returns self.
+    pub fn with_value(mut self, index: usize, value: Option<String>) -> CSVRecord {
+        let mut r = if self.mutable { self } else { CSVRecord { mutable: true, ..self } };
+        r.values[index] = value;
+        r
+    }
+
+    /// Returns a record with the value for header `name` replaced by `value`.
+    ///
+    /// Panics (same rules as `get_by_name`) if the mapping is missing or `name` is unknown.
+    pub fn with_value_by_name(mut self, name: &str, value: Option<String>) -> CSVRecord {
+        let idx = {
+            let map = self.header_map.as_ref().unwrap_or_else(|| {
+                panic!("No header mapping was specified, the record values can't be accessed by name")
+            });
+            *map.get(name).unwrap_or_else(|| {
+                let keys: Vec<&str> = map.keys().map(|s| s.as_str()).collect();
+                panic!("Mapping for {} not found, expected one of {:?}", name, keys);
+            })
+        };
+        let mut r = if self.mutable { self } else { CSVRecord { mutable: true, ..self } };
+        r.values[idx] = value;
+        r
+    }
+
+    /// Returns a record with the comment set.
+    pub fn with_comment(mut self, comment: Option<String>) -> CSVRecord {
+        let mut r = if self.mutable { self } else { CSVRecord { mutable: true, ..self } };
+        r.comment = comment;
+        r
+    }
+
+    // ──────────────────── map helpers ────────────────────
+
+    /// Puts all (header → value) entries into `map` for columns within bounds.
+    pub fn put_in(&self, map: &mut HashMap<String, String>) {
+        if let Some(hm) = &self.header_map {
+            for (key, &idx) in hm.iter() {
+                if idx < self.values.len() {
+                    let v = self.values[idx].clone().unwrap_or_default();
+                    map.insert(key.clone(), v);
+                }
+            }
+        }
+    }
+
+    /// Returns a new `HashMap` with all header→value pairs for this record.
     pub fn to_map(&self) -> HashMap<String, String> {
-        unimplemented!()
+        let mut m = HashMap::new();
+        if let Some(hm) = &self.header_map {
+            for (key, &idx) in hm.iter() {
+                if idx < self.values.len() {
+                    m.insert(key.clone(), self.values[idx].clone().unwrap_or_default());
+                }
+            }
+        }
+        m
     }
 
-    /// Returns a new record with the value for the given header name replaced.
-    ///
-    /// Only valid on mutable records.
-    pub fn with_value_by_name(&self, name: &str, value: &str) -> Result<CSVRecord> {
-        unimplemented!()
+    // ──────────────────── iterators ────────────────────
+
+    /// Returns an iterator over all field values (`None` as empty string).
+    pub fn iter(&self) -> impl Iterator<Item = Option<&str>> {
+        self.values.iter().map(|v| v.as_deref())
     }
 
-    /// Returns a new record with the value at the given index replaced.
-    ///
-    /// Only valid on mutable records.
-    pub fn with_value(&self, index: usize, value: &str) -> Result<CSVRecord> {
-        unimplemented!()
-    }
-
-    /// Returns a new record with the given comment.
-    pub fn with_comment(&self, comment: &str) -> CSVRecord {
-        unimplemented!()
+    /// Raw access to the values slice (for the parser).
+    pub fn values(&self) -> &[Option<String>] {
+        &self.values
     }
 }
 
 impl<'a> IntoIterator for &'a CSVRecord {
-    type Item = &'a str;
-    type IntoIter = std::iter::Map<std::slice::Iter<'a, Option<String>>, fn(&'a Option<String>) -> &'a str>;
+    type Item = Option<&'a str>;
+    type IntoIter = std::iter::Map<
+        std::slice::Iter<'a, Option<String>>,
+        fn(&'a Option<String>) -> Option<&'a str>,
+    >;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn map_opt(v: &Option<String>) -> &str {
-            v.as_deref().unwrap_or("")
+        fn map_opt(v: &Option<String>) -> Option<&str> {
+            v.as_deref()
         }
         self.values.iter().map(map_opt)
     }
 }
 
-impl std::fmt::Display for CSVRecord {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        unimplemented!()
+impl fmt::Display for CSVRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Matches Java: CSVRecord [comment=..., mapping=..., recordNumber=..., values=[...]]
+        let comment_str = match &self.comment {
+            Some(c) => c.clone(),
+            None => "null".to_string(),
+        };
+        let mapping_str = match &self.header_map {
+            Some(m) => {
+                let mut pairs: Vec<String> =
+                    m.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
+                pairs.sort();
+                format!("{{{}}}", pairs.join(", "))
+            }
+            None => "null".to_string(),
+        };
+        let values_str = self
+            .values
+            .iter()
+            .map(|v| v.as_deref().unwrap_or("null").to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        write!(
+            f,
+            "CSVRecord [comment={}, mapping={}, recordNumber={}, values=[{}]]",
+            comment_str, mapping_str, self.record_number, values_str
+        )
     }
 }
