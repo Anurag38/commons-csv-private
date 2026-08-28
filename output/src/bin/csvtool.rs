@@ -544,7 +544,7 @@ fn handle_record(req: &Value) -> Value {
             "withValue" => {
                 let name = op.get("name").and_then(|v| v.as_str()).unwrap_or("");
                 let value = op.get("value").and_then(|v| v.as_str()).map(|s| s.to_string());
-                record = record.with_value_by_name(name, value.clone());
+                record = record.with_value_by_name(name, value);
                 // Report the post-mutation value (re-read from the updated record)
                 match record.get_by_name(name) {
                     Some(s) => Value::String(s.to_string()),
@@ -555,7 +555,7 @@ fn handle_record(req: &Value) -> Value {
                 let name = op.get("name").and_then(|v| v.as_str()).unwrap_or("");
                 let value = op.get("value").and_then(|v| v.as_str()).map(|s| s.to_string());
                 record = record.mutable();
-                record = record.with_value_by_name(name, value.clone());
+                record = record.with_value_by_name(name, value);
                 // Report the post-mutation value (re-read from the updated record)
                 match record.get_by_name(name) {
                     Some(s) => Value::String(s.to_string()),
