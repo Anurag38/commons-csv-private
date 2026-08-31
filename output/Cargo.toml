@@ -1,0 +1,22 @@
+[package]
+name = "commons_csv"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "commons_csv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "csv-oracle"
+path = "src/bin/csv-oracle.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+indexmap = { version = "2" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
