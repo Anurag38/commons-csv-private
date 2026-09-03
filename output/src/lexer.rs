@@ -582,22 +582,26 @@ mod tests {
         // But let's verify actual behavior with the golden fixture
         // golden says: "a\\,b,c" (actual: "a\,b,c") -> EOF content "a\\,b,c"
         // This suggests MySQL may handle this differently - let's test actual behavior
+        // MySQL predefined format: escape='\', delimiter=','
+        // golden fixture entry #6: input "a\,b,c" -> single EOF token content="a\,b,c", is_ready=true
+        // With MySQL escape, '\,' -> ',' (literal comma), so the whole input is one token
         let tokens = tokenize_all(CSVFormat::mysql(), "a\\,b,c").unwrap();
-        // Just verify it doesn't panic and produces tokens
-        assert!(!tokens.is_empty());
-        assert_eq!(tokens.last().unwrap().0, TokenType::EOF);
+        assert_eq!(tokens, vec![(TokenType::EOF, "a\\,b,c".into(), true)]);
     }
 
     #[test]
     fn test_ignore_empty_lines() {
         // Empty lines should be skipped when ignore_empty_lines=true
+        // input="\n\na,b\n\nc,d": leading empty lines skipped, then a,b record, empty line skipped, c,d record
         let format = CSVFormat::new_format(',').unwrap()
             .with_ignore_empty_lines(true).unwrap();
         let tokens = tokenize_all(format, "\n\na,b\n\nc,d").unwrap();
-        // Should skip leading empty lines, produce TOKEN(a), EORECORD(b), TOKEN(c), EOF(d)
-        // (empty lines between records may also be skipped in some cases)
-        assert!(!tokens.is_empty());
-        let eof = tokens.last().unwrap();
-        assert_eq!(eof.0, TokenType::EOF);
+        // Expected: TOKEN("a"), EORECORD("b"), TOKEN("c"), EOF("d", true)
+        assert_eq!(tokens, vec![
+            (TokenType::TOKEN, "a".into(), false),
+            (TokenType::EORECORD, "b".into(), false),
+            (TokenType::TOKEN, "c".into(), false),
+            (TokenType::EOF, "d".into(), true),
+        ]);
     }
 }
