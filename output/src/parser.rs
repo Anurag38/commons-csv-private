@@ -53,12 +53,15 @@ impl CSVParser {
             header_mapping: None,
             lexer,
             record_list: Vec::new(),
-            record_number: record_number - 1,
+            record_number,
             character_offset,
             reusable_token: Token::new(),
             iterator_cache: None,
         };
         parser.header_mapping = parser.initialize_header()?;
+        // Mirror Java's constructor order: reset record_number AFTER initializeHeader()
+        // so that any record consumed by header init does not count.
+        parser.record_number = record_number - 1;
         Ok(parser)
     }
 
@@ -92,7 +95,7 @@ impl CSVParser {
         }
 
         // Build ordered entries, checking duplicates
-        let mut entries: Vec<(String, usize)> = Vec::new();
+        let mut entries: Vec<(String, usize)> = Vec::with_capacity(header_record.len());
         for (i, maybe_name) in header_record.iter().enumerate() {
             let header = maybe_name.as_deref().unwrap_or("").to_string();
             let empty_header = header.trim().is_empty();
@@ -115,15 +118,11 @@ impl CSVParser {
             entries.push((header, i));
         }
 
-        // If ignore_header_case, sort by key (case-insensitive = TreeMap order in Java)
-        // Java uses TreeMap(String.CASE_INSENSITIVE_ORDER) which is alphabetical by lowercase key
-        // but insertion order for duplicate-free keys is the same as iteration order.
-        // Actually TreeMap in Java is sorted by natural order with comparator, so it IS sorted.
-        // But the golden test shows header_map: {"A": 0, "B": 1} for ignore_header_case=true
-        // with header=["A","B"] - alphabetical order matches insertion order here.
-        // We keep insertion order (same as Java for non-conflicting headers).
-        // For TreeMap, the iteration order IS sorted (case-insensitive). But since golden
-        // tests only test lookup, not iteration order, insertion order is fine.
+        // If ignore_header_case, sort entries by key case-insensitively to match Java's
+        // TreeMap(String.CASE_INSENSITIVE_ORDER) iteration order.
+        if ignore_case {
+            entries.sort_by(|(a, _), (b, _)| a.to_lowercase().cmp(&b.to_lowercase()));
+        }
 
         Ok(Some(HeaderMapping::new(entries)))
     }
