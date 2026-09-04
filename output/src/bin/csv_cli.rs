@@ -2,47 +2,13 @@ use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use commons_csv::{CSVFormat, QuoteMode};
+use commons_csv::{CSVFormat, QuoteMode, CSVPrinter};
 
-/// Format configuration from the JSON job.
-#[derive(Debug, Deserialize, Default)]
-struct FormatSpec {
-    preset: Option<String>,
-    delimiter: Option<String>,
-    quote: Option<Value>,       // string or null
-    escape: Option<Value>,      // string or null
-    #[serde(rename = "commentMarker")]
-    comment_marker: Option<Value>,
-    #[serde(rename = "recordSeparator")]
-    record_separator: Option<String>,
-    #[serde(rename = "nullString")]
-    null_string: Option<Value>,
-    #[serde(rename = "ignoreSurroundingSpaces")]
-    ignore_surrounding_spaces: Option<bool>,
-    #[serde(rename = "ignoreEmptyLines")]
-    ignore_empty_lines: Option<bool>,
-    trim: Option<bool>,
-    #[serde(rename = "trailingDelimiter")]
-    trailing_delimiter: Option<bool>,
-    #[serde(rename = "quoteMode")]
-    quote_mode: Option<Value>,
-    header: Option<Value>,      // null | [] | ["a","b"]
-    #[serde(rename = "skipHeaderRecord")]
-    skip_header_record: Option<bool>,
-    #[serde(rename = "ignoreHeaderCase")]
-    ignore_header_case: Option<bool>,
-    #[serde(rename = "allowMissingColumnNames")]
-    allow_missing_column_names: Option<bool>,
-    #[serde(rename = "firstRecordAsHeader")]
-    first_record_as_header: Option<bool>,
-    #[serde(rename = "headerComments")]
-    header_comments: Option<Value>,
-}
 
 #[derive(Debug, Deserialize)]
 struct Job {
     op: String,
-    format: Option<FormatSpec>,
+    format: Option<Value>,
     input: Option<String>,
     rows: Option<Vec<Vec<Value>>>,
     values: Option<Vec<Value>>,
@@ -54,18 +20,27 @@ fn parse_char(v: &Value) -> Option<char> {
     v.as_str().and_then(|s| s.chars().next())
 }
 
-fn build_format(spec: &FormatSpec) -> CSVFormat {
+/// Get a field from the format JSON map. Returns None if key absent; Some(v) (possibly null) if present.
+fn get_field<'a>(map: &'a serde_json::Map<String, Value>, key: &str) -> Option<&'a Value> {
+    map.get(key)
+}
+
+fn build_format(spec: &Value) -> CSVFormat {
+    let empty_map = serde_json::Map::new();
+    let map = spec.as_object().unwrap_or(&empty_map);
+
     // Start from preset
-    let preset = spec.preset.as_deref().unwrap_or("DEFAULT");
+    let preset = map.get("preset").and_then(|v| v.as_str()).unwrap_or("DEFAULT");
     let mut fmt = CSVFormat::value_of(preset).unwrap_or_else(CSVFormat::default_format);
 
-    if let Some(d) = &spec.delimiter {
+    if let Some(d) = map.get("delimiter").and_then(|v| v.as_str()) {
         if let Some(c) = d.chars().next() {
             fmt = fmt.with_delimiter(c);
         }
     }
 
-    if let Some(q) = &spec.quote {
+    // quote: if key present (even as null), apply
+    if let Some(q) = get_field(map, "quote") {
         if q.is_null() {
             fmt = fmt.with_quote_opt(None);
         } else if let Some(c) = parse_char(q) {
@@ -73,7 +48,7 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(e) = &spec.escape {
+    if let Some(e) = get_field(map, "escape") {
         if e.is_null() {
             fmt = fmt.with_escape_opt(None);
         } else if let Some(c) = parse_char(e) {
@@ -81,7 +56,7 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(cm) = &spec.comment_marker {
+    if let Some(cm) = get_field(map, "commentMarker") {
         if cm.is_null() {
             fmt = fmt.with_comment_marker_opt(None);
         } else if let Some(c) = parse_char(cm) {
@@ -89,11 +64,11 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(rs) = &spec.record_separator {
+    if let Some(rs) = map.get("recordSeparator").and_then(|v| v.as_str()) {
         fmt = fmt.with_record_separator_str(rs);
     }
 
-    if let Some(ns) = &spec.null_string {
+    if let Some(ns) = get_field(map, "nullString") {
         if ns.is_null() {
             fmt = fmt.with_null_string_opt(None);
         } else if let Some(s) = ns.as_str() {
@@ -101,29 +76,29 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(v) = spec.ignore_surrounding_spaces {
+    if let Some(v) = map.get("ignoreSurroundingSpaces").and_then(|v| v.as_bool()) {
         fmt = fmt.with_ignore_surrounding_spaces(v);
     }
-    if let Some(v) = spec.ignore_empty_lines {
+    if let Some(v) = map.get("ignoreEmptyLines").and_then(|v| v.as_bool()) {
         fmt = fmt.with_ignore_empty_lines(v);
     }
-    if let Some(v) = spec.trim {
+    if let Some(v) = map.get("trim").and_then(|v| v.as_bool()) {
         fmt = fmt.with_trim(v);
     }
-    if let Some(v) = spec.trailing_delimiter {
+    if let Some(v) = map.get("trailingDelimiter").and_then(|v| v.as_bool()) {
         fmt = fmt.with_trailing_delimiter(v);
     }
-    if let Some(v) = spec.skip_header_record {
+    if let Some(v) = map.get("skipHeaderRecord").and_then(|v| v.as_bool()) {
         fmt = fmt.with_skip_header_record(v);
     }
-    if let Some(v) = spec.ignore_header_case {
+    if let Some(v) = map.get("ignoreHeaderCase").and_then(|v| v.as_bool()) {
         fmt = fmt.with_ignore_header_case(v);
     }
-    if let Some(v) = spec.allow_missing_column_names {
+    if let Some(v) = map.get("allowMissingColumnNames").and_then(|v| v.as_bool()) {
         fmt = fmt.with_allow_missing_column_names(v);
     }
 
-    if let Some(qm) = &spec.quote_mode {
+    if let Some(qm) = get_field(map, "quoteMode") {
         if qm.is_null() {
             fmt = fmt.with_quote_mode_opt(None);
         } else if let Some(s) = qm.as_str() {
@@ -139,7 +114,7 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(h) = &spec.header {
+    if let Some(h) = get_field(map, "header") {
         if h.is_null() {
             fmt = fmt.with_header_opt(None);
         } else if let Some(arr) = h.as_array() {
@@ -150,7 +125,7 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(hc) = &spec.header_comments {
+    if let Some(hc) = get_field(map, "headerComments") {
         if hc.is_null() {
             fmt = fmt.with_header_comments_opt(None);
         } else if let Some(arr) = hc.as_array() {
@@ -161,7 +136,7 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if spec.first_record_as_header.unwrap_or(false) {
+    if map.get("firstRecordAsHeader").and_then(|v| v.as_bool()).unwrap_or(false) {
         fmt = fmt.with_first_record_as_header();
     }
 
@@ -178,7 +153,25 @@ fn handle_parse(fmt: CSVFormat, input: String) -> Value {
 }
 
 fn handle_print(fmt: CSVFormat, rows: Vec<Vec<Value>>) -> Value {
-    unimplemented!("print op not yet implemented")
+    let buf: Vec<u8> = Vec::new();
+    let mut printer = match CSVPrinter::new(buf, fmt) {
+        Ok(p) => p,
+        Err(e) => return json!({"error": e.to_string()}),
+    };
+    for row in &rows {
+        let owned: Vec<Option<String>> = row.iter().map(|v| {
+            if v.is_null() { None } else { v.as_str().map(|s| s.to_string()) }
+        }).collect();
+        let refs: Vec<Option<&str>> = owned.iter().map(|o| o.as_deref()).collect();
+        if let Err(e) = printer.print_record(&refs) {
+            return json!({"error": e.to_string()});
+        }
+    }
+    let out = printer.get_out();
+    match std::str::from_utf8(out) {
+        Ok(s) => json!({"output": s}),
+        Err(e) => json!({"error": e.to_string()}),
+    }
 }
 
 fn handle_getters(fmt: CSVFormat) -> Value {
@@ -231,7 +224,8 @@ fn main() {
     io::stdin().read_to_string(&mut buf).expect("failed to read stdin");
 
     let job: Job = serde_json::from_str(&buf).expect("failed to parse job JSON");
-    let fmt = build_format(job.format.as_ref().unwrap_or(&FormatSpec::default()));
+    let empty_format = Value::Object(serde_json::Map::new());
+    let fmt = build_format(job.format.as_ref().unwrap_or(&empty_format));
 
     let result = match job.op.as_str() {
         "parse" => handle_parse(fmt, job.input.unwrap_or_default()),
