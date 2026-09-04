@@ -1,0 +1,20 @@
+[package]
+name = "commons_csv"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "commons_csv"
+path = "src/lib.rs"
+
+[[bin]]
+name = "csvdriver"
+path = "src/bin/csvdriver.rs"
+
+[dependencies]
+indexmap = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
