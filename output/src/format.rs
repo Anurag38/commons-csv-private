@@ -484,7 +484,7 @@ impl CSVFormat {
         };
 
         if self.is_quote_character_set() {
-            self.print_and_quote(out, to_print, to_print, new_record, true);
+            self.print_and_quote(out, to_print, to_print, new_record, false);
         } else if self.is_escape_character_set() {
             self.print_and_escape(out, to_print);
         } else {
