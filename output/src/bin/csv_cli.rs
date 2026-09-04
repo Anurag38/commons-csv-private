@@ -4,19 +4,44 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use commons_csv::{CSVFormat, QuoteMode, CSVPrinter, CSVParser};
 
+/// Helper: deserialize a field that can be absent, null, or a string.
+/// - absent        => None          (do not override the format default)
+/// - null          => Some(None)    (explicitly clear the field)
+/// - "x"           => Some(Some("x")) (set to the given value)
+mod nullable_field {
+    use serde::{Deserialize, Deserializer};
+    use serde_json::Value;
+    pub fn deserialize<'de, D>(d: D) -> Result<Option<Option<Value>>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let v = Value::deserialize(d)?;
+        if v.is_null() {
+            Ok(Some(None))
+        } else {
+            Ok(Some(Some(v)))
+        }
+    }
+    pub fn default_absent() -> Option<Option<Value>> {
+        None
+    }
+}
+
 /// Format configuration from the JSON job.
 #[derive(Debug, Deserialize, Default)]
 struct FormatSpec {
     preset: Option<String>,
     delimiter: Option<String>,
-    quote: Option<Value>,       // string or null
-    escape: Option<Value>,      // string or null
-    #[serde(rename = "commentMarker")]
-    comment_marker: Option<Value>,
+    #[serde(default = "nullable_field::default_absent", deserialize_with = "nullable_field::deserialize", skip_serializing_if = "Option::is_none")]
+    quote: Option<Option<Value>>,   // None=absent, Some(None)=null, Some(Some(v))=value
+    #[serde(default = "nullable_field::default_absent", deserialize_with = "nullable_field::deserialize", skip_serializing_if = "Option::is_none")]
+    escape: Option<Option<Value>>,
+    #[serde(rename = "commentMarker", default = "nullable_field::default_absent", deserialize_with = "nullable_field::deserialize", skip_serializing_if = "Option::is_none")]
+    comment_marker: Option<Option<Value>>,
     #[serde(rename = "recordSeparator")]
     record_separator: Option<String>,
-    #[serde(rename = "nullString")]
-    null_string: Option<Value>,
+    #[serde(rename = "nullString", default = "nullable_field::default_absent", deserialize_with = "nullable_field::deserialize", skip_serializing_if = "Option::is_none")]
+    null_string: Option<Option<Value>>,
     #[serde(rename = "ignoreSurroundingSpaces")]
     ignore_surrounding_spaces: Option<bool>,
     #[serde(rename = "ignoreEmptyLines")]
@@ -65,40 +90,32 @@ fn build_format(spec: &FormatSpec) -> CSVFormat {
         }
     }
 
-    if let Some(q) = &spec.quote {
-        if q.is_null() {
-            fmt = fmt.with_quote_opt(None);
-        } else if let Some(c) = parse_char(q) {
-            fmt = fmt.with_quote(c);
-        }
+    match &spec.quote {
+        None => {} // absent: keep preset default
+        Some(None) => { fmt = fmt.with_quote_opt(None); } // explicit null: clear
+        Some(Some(q)) => { if let Some(c) = parse_char(q) { fmt = fmt.with_quote(c); } }
     }
 
-    if let Some(e) = &spec.escape {
-        if e.is_null() {
-            fmt = fmt.with_escape_opt(None);
-        } else if let Some(c) = parse_char(e) {
-            fmt = fmt.with_escape(c);
-        }
+    match &spec.escape {
+        None => {}
+        Some(None) => { fmt = fmt.with_escape_opt(None); }
+        Some(Some(e)) => { if let Some(c) = parse_char(e) { fmt = fmt.with_escape(c); } }
     }
 
-    if let Some(cm) = &spec.comment_marker {
-        if cm.is_null() {
-            fmt = fmt.with_comment_marker_opt(None);
-        } else if let Some(c) = parse_char(cm) {
-            fmt = fmt.with_comment_marker(c);
-        }
+    match &spec.comment_marker {
+        None => {}
+        Some(None) => { fmt = fmt.with_comment_marker_opt(None); }
+        Some(Some(cm)) => { if let Some(c) = parse_char(cm) { fmt = fmt.with_comment_marker(c); } }
     }
 
     if let Some(rs) = &spec.record_separator {
         fmt = fmt.with_record_separator_str(rs);
     }
 
-    if let Some(ns) = &spec.null_string {
-        if ns.is_null() {
-            fmt = fmt.with_null_string_opt(None);
-        } else if let Some(s) = ns.as_str() {
-            fmt = fmt.with_null_string(s);
-        }
+    match &spec.null_string {
+        None => {}
+        Some(None) => { fmt = fmt.with_null_string_opt(None); }
+        Some(Some(ns)) => { if let Some(s) = ns.as_str() { fmt = fmt.with_null_string(s); } }
     }
 
     if let Some(v) = spec.ignore_surrounding_spaces {
