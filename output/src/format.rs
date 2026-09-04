@@ -1,4 +1,5 @@
-use std::io::{Read, Write};
+use std::hash::{Hash, Hasher};
+use std::io::Write;
 use crate::constants::*;
 use crate::error::CsvError;
 use crate::quote_mode::QuoteMode;
@@ -26,10 +27,42 @@ pub struct CSVFormat {
     pub(crate) mutable_records: bool,
 }
 
+impl Hash for CSVFormat {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.delimiter.hash(state);
+        self.quote_char.hash(state);
+        self.quote_mode.hash(state);
+        self.comment_marker.hash(state);
+        self.escape_char.hash(state);
+        self.ignore_surrounding_spaces.hash(state);
+        self.ignore_empty_lines.hash(state);
+        self.record_separator.hash(state);
+        self.null_string.hash(state);
+        self.header_comments.hash(state);
+        self.header.hash(state);
+        self.skip_header_record.hash(state);
+        self.allow_missing_column_names.hash(state);
+        self.ignore_header_case.hash(state);
+        self.trim.hash(state);
+        self.trailing_delimiter.hash(state);
+        self.auto_flush.hash(state);
+        self.mutable_records.hash(state);
+    }
+}
+
+fn is_line_break(c: char) -> bool {
+    c == CR || c == LF
+}
+
+fn is_line_break_opt(c: Option<char>) -> bool {
+    c.map(is_line_break).unwrap_or(false)
+}
+
 impl CSVFormat {
     // ---- predefined formats ----
 
     /// Standard comma separated format.
+    /// delimiter=',', quote='"', recordSeparator="\r\n", ignoreEmptyLines=true
     pub fn default_format() -> Self {
         CSVFormat {
             delimiter: COMMA,
@@ -53,49 +86,62 @@ impl CSVFormat {
         }
     }
 
+    /// Excel format: DEFAULT + ignoreEmptyLines=false, allowMissingColumnNames=true
     pub fn excel() -> Self {
         Self::default_format()
             .with_ignore_empty_lines(false)
             .with_allow_missing_column_names(true)
     }
 
+    /// RFC4180: DEFAULT + ignoreEmptyLines=false
     pub fn rfc4180() -> Self {
         Self::default_format().with_ignore_empty_lines(false)
     }
 
+    /// MySQL: tab-delimited, no quote, escape='\', LF, nullString="\\N", quoteMode=ALL_NON_NULL
     pub fn mysql() -> Self {
         Self::default_format()
-            .with_delimiter('\t')
+            .with_delimiter(TAB)
             .with_escape(BACKSLASH)
             .with_ignore_empty_lines(false)
             .with_quote_opt(None)
             .with_record_separator_str("\n")
             .with_null_string("\\N")
+            .with_quote_mode(QuoteMode::AllNonNull)
     }
 
+    /// TDF: tab-delimited, ignoreSurroundingSpaces=true
     pub fn tdf() -> Self {
         Self::default_format()
             .with_delimiter(TAB)
             .with_ignore_surrounding_spaces(true)
     }
 
+    /// PostgreSQL CSV: comma, quote='"', escape='"', LF, nullString="", quoteMode=ALL_NON_NULL
     pub fn postgresql_csv() -> Self {
         Self::default_format()
             .with_delimiter(COMMA)
-            .with_escape_opt(None)
+            .with_escape(DOUBLE_QUOTE_CHAR)
             .with_ignore_empty_lines(false)
+            .with_quote(DOUBLE_QUOTE_CHAR)
+            .with_record_separator_char(LF)
             .with_null_string("")
+            .with_quote_mode(QuoteMode::AllNonNull)
     }
 
+    /// PostgreSQL text: tab, quote='"', escape='"', LF, nullString="\\N", quoteMode=ALL_NON_NULL
     pub fn postgresql_text() -> Self {
         Self::default_format()
-            .with_delimiter('\t')
-            .with_escape(BACKSLASH)
+            .with_delimiter(TAB)
+            .with_escape(DOUBLE_QUOTE_CHAR)
             .with_ignore_empty_lines(false)
+            .with_quote(DOUBLE_QUOTE_CHAR)
+            .with_record_separator_char(LF)
             .with_null_string("\\N")
-            .with_quote_opt(None)
+            .with_quote_mode(QuoteMode::AllNonNull)
     }
 
+    /// Informix UNLOAD: pipe, quote='"', escape='\', LF
     pub fn informix_unload() -> Self {
         Self::default_format()
             .with_delimiter(PIPE)
@@ -104,6 +150,7 @@ impl CSVFormat {
             .with_record_separator_char(LF)
     }
 
+    /// Informix UNLOAD CSV: comma, quote='"', LF
     pub fn informix_unload_csv() -> Self {
         Self::default_format()
             .with_delimiter(COMMA)
@@ -317,35 +364,290 @@ impl CSVFormat {
         self.with_record_separator_str(sep)
     }
 
-    // ---- format / print helpers ----
+    // ---- internal helpers ----
+
+    /// Trim a string slice (chars <= SP from both ends).
+    fn trim_value<'a>(&self, value: &'a str) -> &'a str {
+        let s = value.trim_start_matches(|c: char| c <= SP);
+        let s = s.trim_end_matches(|c: char| c <= SP);
+        s
+    }
+
+    /// Core print dispatch: writes delimiter if !new_record, then the value.
+    /// `object_is_null` - whether the original object was null
+    /// `object_is_number` - whether original object is numeric (for NON_NUMERIC mode)
+    pub(crate) fn print_value<W: Write>(
+        &self,
+        value: &str,
+        out: &mut W,
+        new_record: bool,
+        object_is_null: bool,
+        object_is_number: bool,
+    ) -> Result<(), CsvError> {
+        let value = if self.trim { self.trim_value(value) } else { value };
+        if !new_record {
+            write!(out, "{}", self.delimiter)?;
+        }
+        if object_is_null {
+            write!(out, "{}", value)?;
+        } else if self.is_quote_character_set() {
+            self.print_and_quote_inner(value, out, new_record, object_is_number)?;
+        } else if self.is_escape_character_set() {
+            self.print_and_escape(value, out)?;
+        } else {
+            write!(out, "{}", value)?;
+        }
+        Ok(())
+    }
 
     /// Format values into a string using this format.
     pub fn format(&self, values: &[Option<&str>]) -> Result<String, CsvError> {
-        unimplemented!()
+        let mut buf: Vec<u8> = Vec::new();
+        for (i, v) in values.iter().enumerate() {
+            match v {
+                None => {
+                    // null value
+                    let null_str = self.null_string.as_deref().unwrap_or("");
+                    self.print_value(null_str, &mut buf, i == 0, true, false)?;
+                }
+                Some(s) => {
+                    self.print_value(s, &mut buf, i == 0, false, false)?;
+                }
+            }
+        }
+        Ok(String::from_utf8(buf).map_err(|e| CsvError::InvalidFormat(e.to_string()))?)
     }
 
-    /// Print a value to an appendable output.
-    pub fn print_and_quote<W: Write>(&self, value: &str, out: &mut W, new_record: bool) -> Result<(), CsvError> {
-        unimplemented!()
-    }
-
-    /// Print and escape a value.
+    /// Print and escape a value (used when escape is set but no quoting).
     pub fn print_and_escape<W: Write>(&self, value: &str, out: &mut W) -> Result<(), CsvError> {
-        unimplemented!()
+        let escape = match self.escape_char {
+            Some(e) => e,
+            None => return Err(CsvError::IllegalState("escape not set".to_string())),
+        };
+        let delim = self.delimiter;
+        let chars: Vec<char> = value.chars().collect();
+        let len = chars.len();
+        let mut start = 0usize;
+        let mut pos = 0usize;
+
+        while pos < len {
+            let c = chars[pos];
+            if c == CR || c == LF || c == delim || c == escape {
+                // write segment up to this char
+                if pos > start {
+                    let s: String = chars[start..pos].iter().collect();
+                    write!(out, "{}", s)?;
+                }
+                let escaped = if c == LF { 'n' } else if c == CR { 'r' } else { c };
+                write!(out, "{}{}", escape, escaped)?;
+                start = pos + 1;
+            }
+            pos += 1;
+        }
+        if pos > start {
+            let s: String = chars[start..pos].iter().collect();
+            write!(out, "{}", s)?;
+        }
+        Ok(())
+    }
+
+    /// Print a value with quoting according to quote mode.
+    pub fn print_and_quote<W: Write>(&self, value: &str, out: &mut W, new_record: bool) -> Result<(), CsvError> {
+        self.print_and_quote_inner(value, out, new_record, false)
+    }
+
+    fn print_and_quote_inner<W: Write>(
+        &self,
+        value: &str,
+        out: &mut W,
+        new_record: bool,
+        is_number: bool,
+    ) -> Result<(), CsvError> {
+        let quote_char = match self.quote_char {
+            Some(q) => q,
+            None => return Err(CsvError::IllegalState("quote not set".to_string())),
+        };
+        let delim = self.delimiter;
+
+        let quote_mode = self.quote_mode.unwrap_or(QuoteMode::Minimal);
+
+        let chars: Vec<char> = value.chars().collect();
+        let len = chars.len();
+
+        let quote: bool;
+
+        match quote_mode {
+            QuoteMode::All | QuoteMode::AllNonNull => {
+                quote = true;
+            }
+            QuoteMode::NonNumeric => {
+                quote = !is_number;
+            }
+            QuoteMode::None => {
+                // Use escape-based output
+                return self.print_and_escape(value, out);
+            }
+            QuoteMode::Minimal => {
+                if len == 0 {
+                    // always quote empty token if it's the first on the line
+                    if new_record {
+                        // write quoted empty
+                        write!(out, "{}{}", quote_char, quote_char)?;
+                    }
+                    // else nothing to write (empty non-first field)
+                    return Ok(());
+                }
+                // Check first char
+                let first = chars[0];
+                if (first as u32) <= (COMMENT as u32) {
+                    // leading char <= '#' -> quote
+                    return self.write_quoted(&chars, out, quote_char);
+                }
+                // scan for special chars
+                let mut needs_quote = false;
+                for &c in &chars {
+                    if c == LF || c == CR || c == quote_char || c == delim {
+                        needs_quote = true;
+                        break;
+                    }
+                }
+                if !needs_quote {
+                    // check trailing char
+                    let last = chars[len - 1];
+                    if (last as u32) <= (SP as u32) {
+                        needs_quote = true;
+                    }
+                }
+                if !needs_quote {
+                    write!(out, "{}", value)?;
+                    return Ok(());
+                }
+                return self.write_quoted(&chars, out, quote_char);
+            }
+        }
+
+        if !quote {
+            write!(out, "{}", value)?;
+            return Ok(());
+        }
+
+        self.write_quoted(&chars, out, quote_char)
+    }
+
+    /// Write a value surrounded by quote_char, doubling any embedded quotes.
+    fn write_quoted<W: Write>(&self, chars: &[char], out: &mut W, quote_char: char) -> Result<(), CsvError> {
+        write!(out, "{}", quote_char)?;
+        let mut start = 0usize;
+        let mut pos = 0usize;
+        while pos < chars.len() {
+            let c = chars[pos];
+            if c == quote_char {
+                // write up to and including this quote char (pos+1), then restart at pos (to double it)
+                let seg: String = chars[start..pos + 1].iter().collect();
+                write!(out, "{}", seg)?;
+                start = pos; // start at quote_char again -> effectively doubles it
+            }
+            pos += 1;
+        }
+        // write last segment
+        let seg: String = chars[start..pos].iter().collect();
+        write!(out, "{}", seg)?;
+        write!(out, "{}", quote_char)?;
+        Ok(())
     }
 
     /// Print a newline record separator.
     pub fn println<W: Write>(&self, out: &mut W) -> Result<(), CsvError> {
-        unimplemented!()
+        if self.trailing_delimiter {
+            write!(out, "{}", self.delimiter)?;
+        }
+        if let Some(sep) = &self.record_separator {
+            write!(out, "{}", sep)?;
+        }
+        Ok(())
     }
 
-    /// Print a single record.
+    /// Print a single record (values followed by record separator).
     pub fn print_record<W: Write>(&self, out: &mut W, values: &[Option<&str>]) -> Result<(), CsvError> {
-        unimplemented!()
+        for (i, v) in values.iter().enumerate() {
+            match v {
+                None => {
+                    let null_str = self.null_string.as_deref().unwrap_or("");
+                    self.print_value(null_str, out, i == 0, true, false)?;
+                }
+                Some(s) => {
+                    self.print_value(s, out, i == 0, false, false)?;
+                }
+            }
+        }
+        self.println(out)?;
+        Ok(())
     }
 
     /// Validate the format configuration.
     pub fn validate(&self) -> Result<(), CsvError> {
-        unimplemented!()
+        if is_line_break(self.delimiter) {
+            return Err(CsvError::IllegalArgument("The delimiter cannot be a line break".to_string()));
+        }
+
+        if let Some(q) = self.quote_char {
+            if q == self.delimiter {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The quoteChar character and the delimiter cannot be the same ('{}')", q
+                )));
+            }
+        }
+
+        if let Some(e) = self.escape_char {
+            if e == self.delimiter {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The escape character and the delimiter cannot be the same ('{}')", e
+                )));
+            }
+        }
+
+        if let Some(c) = self.comment_marker {
+            if c == self.delimiter {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start character and the delimiter cannot be the same ('{}')", c
+                )));
+            }
+        }
+
+        if let (Some(q), Some(c)) = (self.quote_char, self.comment_marker) {
+            if q == c {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start character and the quoteChar cannot be the same ('{}')", c
+                )));
+            }
+        }
+
+        if let (Some(e), Some(c)) = (self.escape_char, self.comment_marker) {
+            if e == c {
+                return Err(CsvError::IllegalArgument(format!(
+                    "The comment start and the escape character cannot be the same ('{}')", c
+                )));
+            }
+        }
+
+        if self.escape_char.is_none() && self.quote_mode == Some(QuoteMode::None) {
+            return Err(CsvError::IllegalArgument(
+                "No quotes mode set but no escape character is set".to_string()
+            ));
+        }
+
+        // validate header - no duplicates
+        if let Some(headers) = &self.header {
+            let mut seen = std::collections::HashSet::new();
+            for h in headers {
+                if !seen.insert(h.as_str()) {
+                    return Err(CsvError::IllegalArgument(format!(
+                        "The header contains a duplicate entry: '{}' in {:?}", h, headers
+                    )));
+                }
+            }
+        }
+
+        Ok(())
     }
 }
