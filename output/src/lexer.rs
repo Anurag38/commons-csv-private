@@ -304,6 +304,47 @@ fn trim_trailing_spaces(s: &mut String) {
     s.truncate(trimmed_len);
 }
 
+/// Public token descriptor for the probe CLI.
+#[derive(Debug, Clone)]
+pub struct TokenInfo {
+    pub token_type: String,
+    pub content: String,
+    pub is_ready: bool,
+}
+
+/// Tokenize input string using the given format, returning all tokens up to and including EOF.
+pub fn tokenize(input: &str, format: CSVFormat) -> Result<Vec<TokenInfo>, CsvError> {
+    use crate::reader::ExtendedBufferedReader;
+    use crate::token::{Token, TokenType};
+    use std::io::Cursor;
+
+    let cursor = Cursor::new(input.to_owned().into_bytes());
+    let ebr = ExtendedBufferedReader::new(cursor);
+    let mut lexer = Lexer::new(format, ebr);
+    let mut tokens = Vec::new();
+    loop {
+        let mut tok = Token::new();
+        lexer.next_token(&mut tok)?;
+        let type_str = match tok.token_type {
+            TokenType::TOKEN => "TOKEN",
+            TokenType::EORECORD => "EORECORD",
+            TokenType::EOF => "EOF",
+            TokenType::COMMENT => "COMMENT",
+            TokenType::INVALID => "INVALID",
+        };
+        let is_eof = tok.token_type == TokenType::EOF;
+        tokens.push(TokenInfo {
+            token_type: type_str.to_string(),
+            content: tok.content.clone(),
+            is_ready: tok.is_ready,
+        });
+        if is_eof {
+            break;
+        }
+    }
+    Ok(tokens)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

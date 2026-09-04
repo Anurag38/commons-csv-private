@@ -1,234 +1,260 @@
-/// Differential-oracle probe binary.
+/// Differential-oracle probe CLI for commons_csv.
 /// Reads one JSON request from stdin, writes one JSON response to stdout.
-/// Protocol defined in conventions.md.
-use commons_csv::{CSVFormat, CSVPrinter, QuoteMode};
-use commons_csv::format::Predefined;
+/// Uses serde_json for JSON parsing (available as crate dependency).
+
+use commons_csv::{
+    CSVFormat, CSVParser, CSVPrinter, CsvError, Predefined, QuoteMode, tokenize,
+};
+use serde_json::{json, Value};
+use std::io::{self, Read};
 
 fn main() {
     let mut input = String::new();
-    std::io::stdin().read_line(&mut input).expect("read stdin");
-    // Try reading more (handle multi-line JSON)
-    // Read all of stdin
-    let mut rest = String::new();
-    use std::io::Read;
-    std::io::stdin().read_to_string(&mut rest).ok();
-    let input = input + &rest;
+    io::stdin().read_to_string(&mut input).expect("read stdin");
+    let response = handle_request(input.trim());
+    println!("{}", response);
+}
 
-    match handle_request(&input.trim()) {
-        Ok(out) => print!("{}", out),
-        Err(e) => print!("{{\"error\":{}}}", json_string(&e)),
+fn handle_request(json_str: &str) -> String {
+    match process(json_str) {
+        Ok(v) => v.to_string(),
+        Err(e) => json!({"error": e.to_string()}).to_string(),
     }
 }
 
-fn json_string(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", c as u32));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
+fn process(json_str: &str) -> Result<Value, CsvError> {
+    let req: Value = serde_json::from_str(json_str)
+        .map_err(|e| CsvError::Io(format!("JSON parse error: {}", e)))?;
 
-fn handle_request(input: &str) -> Result<String, String> {
-    let val: serde_json::Value = serde_json::from_str(input)
-        .map_err(|e| format!("JSON parse error: {}", e))?;
-
-    let op = val["op"].as_str().unwrap_or("");
-    let fmt_val = &val["format"];
+    let op = req["op"].as_str().unwrap_or("");
+    let fmt_val = &req["format"];
+    let format = build_format(fmt_val)?;
 
     match op {
+        "parse" => {
+            let input = req["input"].as_str().unwrap_or("");
+            do_parse(input, format)
+        }
+        "tokenize" => {
+            let input = req["input"].as_str().unwrap_or("");
+            do_tokenize(input, format)
+        }
         "print" => {
-            let fmt = build_format(fmt_val)?;
-            let records = &val["records"];
-            let mut printer = CSVPrinter::new(fmt)
-                .map_err(|e| e.to_string())?;
-
-            if let Some(arr) = records.as_array() {
-                for rec in arr {
-                    if let Some(fields) = rec.as_array() {
-                        let vals: Vec<Option<String>> = fields.iter().map(|v| {
-                            if v.is_null() { None } else { v.as_str().map(|s| s.to_string()) }
-                        }).collect();
-                        let refs: Vec<Option<&str>> = vals.iter().map(|v| v.as_deref()).collect();
-                        printer.print_record(&refs).map_err(|e| e.to_string())?;
-                    }
-                }
-            }
-
-            let output = printer.get_out().to_string();
-            Ok(format!("{{\"output\":{}}}", json_string(&output)))
+            let records = parse_records(&req["records"]);
+            do_print(records, format)
         }
         "format" => {
-            let fmt = build_format(fmt_val)?;
-            let records = &val["records"];
-            let values: Vec<Option<&str>> = if let Some(arr) = records.as_array() {
-                if let Some(first) = arr.first() {
-                    if let Some(fields) = first.as_array() {
-                        fields.iter().map(|v| {
-                            if v.is_null() { None } else { v.as_str() }
-                        }).collect()
-                    } else {
-                        vec![]
-                    }
-                } else {
-                    vec![]
-                }
-            } else {
-                vec![]
-            };
-            let result = fmt.format(&values);
-            Ok(format!("{{\"output\":{}}}", json_string(&result)))
+            let records = parse_records(&req["records"]);
+            do_format(records, format)
         }
-        _ => Err(format!("unknown op: {}", op)),
+        _ => Err(CsvError::Io(format!("unknown op: {}", op))),
     }
 }
 
-fn build_format(v: &serde_json::Value) -> Result<CSVFormat, String> {
-    // Start from predefined if present
-    let mut fmt = if let Some(pre) = v["predefined"].as_str() {
-        Predefined::from_name(pre)
-            .ok_or_else(|| format!("unknown predefined: {}", pre))?
-            .get_format()
-    } else {
-        // Build from fields
-        let delimiter = v["delimiter"].as_str()
-            .and_then(|s| s.chars().next())
-            .unwrap_or(',');
-        CSVFormat::new_format(delimiter).map_err(|e| e.to_string())?
+// ---- Operations ----
+
+fn do_parse(input: &str, format: CSVFormat) -> Result<Value, CsvError> {
+    let mut parser = CSVParser::new(input, format)?;
+    let records = parser.get_records()?;
+    let header_map = parser.get_header_map();
+    let first_eol = parser.get_first_end_of_line();
+
+    let records_json: Vec<Value> = records.iter().map(|rec| {
+        let values: Vec<Value> = rec.values.iter().map(|v| match v {
+            None => Value::Null,
+            Some(s) => Value::String(s.clone()),
+        }).collect();
+        json!({
+            "values": values,
+            "comment": rec.comment,
+            "record_number": rec.record_number,
+            "character_position": rec.character_position,
+        })
+    }).collect();
+
+    let header_map_json = match header_map {
+        None => Value::Null,
+        Some(m) => {
+            let mut sorted: Vec<(String, usize)> = m.into_iter().collect();
+            sorted.sort_by_key(|(_, v)| *v);
+            let mut obj = serde_json::Map::new();
+            for (k, v) in sorted {
+                obj.insert(k, json!(v));
+            }
+            Value::Object(obj)
+        }
     };
 
-    // Apply overrides from JSON fields (when predefined is set, overrides are applied on top)
-    // delimiter
-    if !v["predefined"].is_string() {
-        // already set above
-    } else if let Some(d) = v["delimiter"].as_str() {
+    Ok(json!({
+        "records": records_json,
+        "header_map": header_map_json,
+        "first_eol": first_eol,
+    }))
+}
+
+fn do_tokenize(input: &str, format: CSVFormat) -> Result<Value, CsvError> {
+    let tokens = tokenize(input, format)?;
+    let arr: Vec<Value> = tokens.iter().map(|tok| {
+        json!({
+            "type": tok.token_type,
+            "content": tok.content,
+            "is_ready": tok.is_ready,
+        })
+    }).collect();
+    Ok(json!({"tokens": arr}))
+}
+
+fn do_print(records: Vec<Vec<Option<String>>>, format: CSVFormat) -> Result<Value, CsvError> {
+    let mut printer = CSVPrinter::new(format)?;
+    for record in &records {
+        let vals: Vec<Option<&str>> = record.iter().map(|v| v.as_deref()).collect();
+        printer.print_record(&vals)?;
+    }
+    Ok(json!({"output": printer.get_out()}))
+}
+
+fn do_format(records: Vec<Vec<Option<String>>>, format: CSVFormat) -> Result<Value, CsvError> {
+    let record = records.into_iter().next().unwrap_or_default();
+    let vals: Vec<Option<&str>> = record.iter().map(|v| v.as_deref()).collect();
+    let output = format.format(&vals);
+    Ok(json!({"output": output}))
+}
+
+// ---- Helpers ----
+
+fn parse_records(val: &Value) -> Vec<Vec<Option<String>>> {
+    match val.as_array() {
+        None => vec![],
+        Some(arr) => arr.iter().filter_map(|row| {
+            row.as_array().map(|fields| {
+                fields.iter().map(|f| {
+                    if f.is_null() { None } else { f.as_str().map(|s| s.to_string()) }
+                }).collect()
+            })
+        }).collect(),
+    }
+}
+
+fn build_format(v: &Value) -> Result<CSVFormat, CsvError> {
+    if v.is_null() || !v.is_object() {
+        return Ok(CSVFormat::default_format());
+    }
+
+    // Start from predefined if specified
+    let mut fmt = if let Some(name) = v["predefined"].as_str() {
+        Predefined::from_name(name)
+            .ok_or_else(|| CsvError::IllegalArgument(format!("unknown predefined: {}", name)))?
+            .get_format()
+    } else {
+        CSVFormat::default_format()
+    };
+
+    // Apply overrides
+    if let Some(d) = v["delimiter"].as_str() {
         if let Some(c) = d.chars().next() {
-            fmt = fmt.with_delimiter(c).map_err(|e| e.to_string())?;
+            fmt = fmt.with_delimiter(c)?;
         }
     }
 
-    // quote
     if let Some(q) = v.get("quote") {
         if q.is_null() {
-            fmt = fmt.with_quote_char(None).map_err(|e| e.to_string())?;
+            fmt = fmt.with_quote_char(None)?;
         } else if let Some(s) = q.as_str() {
-            fmt = fmt.with_quote_char(s.chars().next()).map_err(|e| e.to_string())?;
+            fmt = fmt.with_quote_char(s.chars().next())?;
         }
     }
 
-    // quote_mode
-    if let Some(qm) = v["quote_mode"].as_str() {
-        let mode = match qm {
-            "ALL" => QuoteMode::ALL,
-            "ALL_NON_NULL" => QuoteMode::ALL_NON_NULL,
-            "MINIMAL" => QuoteMode::MINIMAL,
-            "NON_NUMERIC" => QuoteMode::NON_NUMERIC,
-            "NONE" => QuoteMode::NONE,
-            _ => return Err(format!("unknown quote_mode: {}", qm)),
-        };
-        fmt = fmt.with_quote_mode(Some(mode)).map_err(|e| e.to_string())?;
-    }
-
-    // escape
-    if let Some(e) = v.get("escape") {
-        if e.is_null() {
-            fmt = fmt.with_escape_char(None).map_err(|e| e.to_string())?;
-        } else if let Some(s) = e.as_str() {
-            fmt = fmt.with_escape_char(s.chars().next()).map_err(|e| e.to_string())?;
+    if let Some(qm_val) = v.get("quote_mode") {
+        if qm_val.is_null() {
+            fmt = fmt.with_quote_mode(None)?;
+        } else if let Some(s) = qm_val.as_str() {
+            let qm = match s {
+                "ALL" => QuoteMode::ALL,
+                "ALL_NON_NULL" => QuoteMode::ALL_NON_NULL,
+                "MINIMAL" => QuoteMode::MINIMAL,
+                "NON_NUMERIC" => QuoteMode::NON_NUMERIC,
+                "NONE" => QuoteMode::NONE,
+                _ => return Err(CsvError::IllegalArgument(format!("unknown quote_mode: {}", s))),
+            };
+            fmt = fmt.with_quote_mode(Some(qm))?;
         }
     }
 
-    // comment
     if let Some(c) = v.get("comment") {
         if c.is_null() {
-            fmt = fmt.with_comment_marker(None).map_err(|e| e.to_string())?;
+            fmt = fmt.with_comment_marker(None)?;
         } else if let Some(s) = c.as_str() {
-            fmt = fmt.with_comment_marker(s.chars().next()).map_err(|e| e.to_string())?;
+            fmt = fmt.with_comment_marker(s.chars().next())?;
         }
     }
 
-    // record_separator
-    if let Some(rs) = v["record_separator"].as_str() {
-        fmt = fmt.with_record_separator_str(Some(rs.to_string())).map_err(|e| e.to_string())?;
+    if let Some(e) = v.get("escape") {
+        if e.is_null() {
+            fmt = fmt.with_escape_char(None)?;
+        } else if let Some(s) = e.as_str() {
+            fmt = fmt.with_escape_char(s.chars().next())?;
+        }
     }
 
-    // null_string
+    if let Some(b) = v["ignore_surrounding_spaces"].as_bool() {
+        fmt = fmt.with_ignore_surrounding_spaces(b)?;
+    }
+    if let Some(b) = v["ignore_empty_lines"].as_bool() {
+        fmt = fmt.with_ignore_empty_lines(b)?;
+    }
+
+    if let Some(rs) = v.get("record_separator") {
+        if rs.is_null() {
+            fmt = fmt.with_record_separator_str(None)?;
+        } else if let Some(s) = rs.as_str() {
+            fmt = fmt.with_record_separator_str(Some(s.to_string()))?;
+        }
+    }
+
     if let Some(ns) = v.get("null_string") {
         if ns.is_null() {
-            fmt = fmt.with_null_string(None).map_err(|e| e.to_string())?;
+            fmt = fmt.with_null_string(None)?;
         } else if let Some(s) = ns.as_str() {
-            fmt = fmt.with_null_string(Some(s.to_string())).map_err(|e| e.to_string())?;
+            fmt = fmt.with_null_string(Some(s.to_string()))?;
         }
     }
 
-    // trailing_delimiter
-    if let Some(td) = v["trailing_delimiter"].as_bool() {
-        fmt = fmt.with_trailing_delimiter(td).map_err(|e| e.to_string())?;
+    if let Some(h) = v.get("header") {
+        if !h.is_null() {
+            if let Some(arr) = h.as_array() {
+                let hdr: Vec<String> = arr.iter()
+                    .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                    .collect();
+                fmt = fmt.with_header(Some(hdr))?;
+            }
+        }
     }
 
-    // trim
-    if let Some(t) = v["trim"].as_bool() {
-        fmt = fmt.with_trim(t).map_err(|e| e.to_string())?;
+    if let Some(b) = v["skip_header_record"].as_bool() {
+        fmt = fmt.with_skip_header_record(b)?;
+    }
+    if let Some(b) = v["ignore_header_case"].as_bool() {
+        fmt = fmt.with_ignore_header_case(b)?;
+    }
+    if let Some(b) = v["allow_missing_column_names"].as_bool() {
+        fmt = fmt.with_allow_missing_column_names(b)?;
+    }
+    if let Some(b) = v["trailing_delimiter"].as_bool() {
+        fmt = fmt.with_trailing_delimiter(b)?;
+    }
+    if let Some(b) = v["trim"].as_bool() {
+        fmt = fmt.with_trim(b)?;
     }
 
-    // header_comments
     if let Some(hc) = v.get("header_comments") {
         if hc.is_null() {
-            fmt = fmt.with_header_comments(None).map_err(|e| e.to_string())?;
+            fmt = fmt.with_header_comments(None)?;
         } else if let Some(arr) = hc.as_array() {
             let comments: Vec<String> = arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
                 .collect();
-            fmt = fmt.with_header_comments(Some(comments)).map_err(|e| e.to_string())?;
+            fmt = fmt.with_header_comments(Some(comments))?;
         }
-    }
-
-    // header
-    if let Some(h) = v.get("header") {
-        if h.is_null() {
-            // no header
-        } else if let Some(arr) = h.as_array() {
-            let headers: Vec<String> = arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect();
-            fmt = fmt.with_header(Some(headers)).map_err(|e| e.to_string())?;
-        }
-    }
-
-    // skip_header_record
-    if let Some(shr) = v["skip_header_record"].as_bool() {
-        fmt = fmt.with_skip_header_record(shr).map_err(|e| e.to_string())?;
-    }
-
-    // ignore_surrounding_spaces
-    if let Some(iss) = v["ignore_surrounding_spaces"].as_bool() {
-        fmt = fmt.with_ignore_surrounding_spaces(iss).map_err(|e| e.to_string())?;
-    }
-
-    // ignore_empty_lines
-    if let Some(iel) = v["ignore_empty_lines"].as_bool() {
-        fmt = fmt.with_ignore_empty_lines(iel).map_err(|e| e.to_string())?;
-    }
-
-    // ignore_header_case
-    if let Some(ihc) = v["ignore_header_case"].as_bool() {
-        fmt = fmt.with_ignore_header_case(ihc).map_err(|e| e.to_string())?;
-    }
-
-    // allow_missing_column_names
-    if let Some(amcn) = v["allow_missing_column_names"].as_bool() {
-        fmt = fmt.with_allow_missing_column_names(amcn).map_err(|e| e.to_string())?;
     }
 
     Ok(fmt)

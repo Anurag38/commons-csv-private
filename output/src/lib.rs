@@ -10,8 +10,9 @@ pub mod printer;
 pub mod parser;
 
 pub use quote_mode::QuoteMode;
-pub use format::CSVFormat;
+pub use format::{CSVFormat, Predefined};
 pub use parser::CSVParser;
 pub use printer::CSVPrinter;
 pub use record::CSVRecord;
 pub use error::CsvError;
+pub use lexer::{TokenInfo, tokenize};
