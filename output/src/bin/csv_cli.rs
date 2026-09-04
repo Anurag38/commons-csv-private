@@ -314,69 +314,59 @@ fn handle_record(fmt: CSVFormat, input: String, query: Value) -> Value {
         Value::Object(obj)
     };
 
-    // get.byName: from query.get.byName array of names
-    let by_name_json = if let Some(names) = query.get("get")
-        .and_then(|g| g.get("byName"))
-        .and_then(|v| v.as_array())
-    {
-        let mut obj = serde_json::Map::new();
-        for name_val in names {
-            if let Some(name) = name_val.as_str() {
-                let val = match rec.get_by_name(name) {
-                    Ok(Some(s)) => Value::String(s.to_string()),
-                    Ok(None) => Value::Null,
-                    Err(_) => Value::Null,
-                };
-                obj.insert(name.to_string(), val);
-            }
+    // Get header names in column order from the parser's header map.
+    let header_names_in_order: Vec<String> = {
+        let hmap = parser.get_header_map_copy();
+        if let Some(mapping) = hmap {
+            let mut pairs: Vec<(String, usize)> = mapping.into_iter().collect();
+            pairs.sort_by_key(|&(_, idx)| idx);
+            pairs.into_iter().map(|(k, _)| k).collect()
+        } else {
+            vec![]
         }
-        Value::Object(obj)
-    } else {
-        Value::Object(serde_json::Map::new())
     };
 
-    // get.byIndex: from query.get.byIndex array of indices
-    let by_index_json = if let Some(indices) = query.get("get")
-        .and_then(|g| g.get("byIndex"))
-        .and_then(|v| v.as_array())
-    {
-        let arr: Vec<Value> = indices.iter().filter_map(|iv| {
-            iv.as_u64().map(|i| {
-                match rec.get(i as usize) {
-                    Some(s) => Value::String(s.to_string()),
-                    None => Value::Null,
-                }
-            })
+    // get.byIndex: all values 0..size
+    let by_index_json = {
+        let arr: Vec<Value> = (0..rec.size()).map(|i| {
+            match rec.get(i) {
+                Some(s) => Value::String(s.to_string()),
+                None => Value::Null,
+            }
         }).collect();
         Value::Array(arr)
-    } else {
-        Value::Array(vec![])
     };
 
-    // isMapped: from query.isMapped array of names
-    let is_mapped_json = if let Some(names) = query.get("isMapped").and_then(|v| v.as_array()) {
+    // get.byName: header name -> value for each header in column order
+    let by_name_json = {
         let mut obj = serde_json::Map::new();
-        for name_val in names {
-            if let Some(name) = name_val.as_str() {
-                obj.insert(name.to_string(), json!(rec.is_mapped(name)));
-            }
+        for name in &header_names_in_order {
+            let val = match rec.get_by_name(name.as_str()) {
+                Ok(Some(s)) => Value::String(s.to_string()),
+                Ok(None) => Value::Null,
+                Err(_) => Value::Null,
+            };
+            obj.insert(name.to_string(), val);
         }
         Value::Object(obj)
-    } else {
-        Value::Object(serde_json::Map::new())
     };
 
-    // isSet: from query.isSet array of names
-    let is_set_json = if let Some(names) = query.get("isSet").and_then(|v| v.as_array()) {
+    // isMapped: header name -> bool for each header in column order
+    let is_mapped_json = {
         let mut obj = serde_json::Map::new();
-        for name_val in names {
-            if let Some(name) = name_val.as_str() {
-                obj.insert(name.to_string(), json!(rec.is_set(name)));
-            }
+        for name in &header_names_in_order {
+            obj.insert(name.to_string(), json!(rec.is_mapped(name.as_str())));
         }
         Value::Object(obj)
-    } else {
-        Value::Object(serde_json::Map::new())
+    };
+
+    // isSet: header name -> bool for each header in column order
+    let is_set_json = {
+        let mut obj = serde_json::Map::new();
+        for name in &header_names_in_order {
+            obj.insert(name.to_string(), json!(rec.is_set(name.as_str())));
+        }
+        Value::Object(obj)
     };
 
     json!({
