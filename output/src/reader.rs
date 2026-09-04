@@ -171,7 +171,9 @@ impl<R: Read> ExtendedBufferedReader<R> {
             self.last_char = END_OF_STREAM;
             return Ok(None);
         }
-        self.position += n as u64;
+        // Java's ExtendedBufferedReader.readLine() does NOT update position —
+        // only the leading char already consumed by read() counted.  Do not
+        // increment position here so that character-position semantics match Java.
         // Strip trailing CR/LF
         let stripped = line.trim_end_matches(|c| c == '\r' || c == '\n').to_string();
         self.last_char = LF as i32;

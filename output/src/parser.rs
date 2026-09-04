@@ -35,11 +35,14 @@ impl<R: Read> CSVParser<R> {
             format,
             lexer,
             header_map: None,
-            record_number: record_number.saturating_sub(1),
+            record_number: 0, // temporary; reset after init_headers (Java sets recordNumber AFTER initializeHeader)
             character_offset,
             closed: false,
         };
         parser.init_headers()?;
+        // Java sets `this.recordNumber = recordNumber - 1` AFTER initializeHeader(), so header
+        // records consumed inside initializeHeader do NOT advance the data record counter.
+        parser.record_number = record_number.saturating_sub(1);
         Ok(parser)
     }
 
