@@ -44,8 +44,8 @@ impl CSVRecord {
         m.get(name).copied().ok_or_else(|| {
             let keys: Vec<&str> = m.keys().map(|s| s.as_str()).collect();
             CsvError::IllegalArgument(format!(
-                "Mapping for {} not found, expected one of {:?}",
-                name, keys
+                "Mapping for {} not found, expected one of [{}]",
+                name, keys.join(", ")
             ))
         })
     }
@@ -70,8 +70,8 @@ impl CSVRecord {
         let idx = mapping.get(name).copied().ok_or_else(|| {
             let keys: Vec<&str> = mapping.keys().map(|s| s.as_str()).collect();
             CsvError::IllegalArgument(format!(
-                "Mapping for {} not found, expected one of {:?}",
-                name, keys
+                "Mapping for {} not found, expected one of [{}]",
+                name, keys.join(", ")
             ))
         })?;
         if idx >= self.values.len() {
