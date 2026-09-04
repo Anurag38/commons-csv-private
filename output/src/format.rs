@@ -5,7 +5,7 @@ use crate::error::CsvError;
 use crate::quote_mode::QuoteMode;
 
 /// Specifies the format of a CSV file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct CSVFormat {
     pub(crate) delimiter: char,
     pub(crate) quote_char: Option<char>,
@@ -27,26 +27,43 @@ pub struct CSVFormat {
     pub(crate) mutable_records: bool,
 }
 
+/// Java CSVFormat.equals() only compares these 11 fields (excludes allowMissingColumnNames,
+/// ignoreHeaderCase, trim, trailingDelimiter, autoFlush, mutableRecords, headerComments).
+impl PartialEq for CSVFormat {
+    fn eq(&self, other: &Self) -> bool {
+        self.delimiter == other.delimiter
+            && self.quote_mode == other.quote_mode
+            && self.quote_char == other.quote_char
+            && self.comment_marker == other.comment_marker
+            && self.escape_char == other.escape_char
+            && self.null_string == other.null_string
+            && self.header == other.header
+            && self.ignore_surrounding_spaces == other.ignore_surrounding_spaces
+            && self.ignore_empty_lines == other.ignore_empty_lines
+            && self.skip_header_record == other.skip_header_record
+            && self.record_separator == other.record_separator
+    }
+}
+
+impl Eq for CSVFormat {}
+
+/// Java CSVFormat.hashCode() includes: delimiter, quoteMode, quoteCharacter, commentMarker,
+/// escapeCharacter, nullString, ignoreSurroundingSpaces, ignoreHeaderCase, ignoreEmptyLines,
+/// skipHeaderRecord, recordSeparator, header.
 impl Hash for CSVFormat {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.delimiter.hash(state);
-        self.quote_char.hash(state);
         self.quote_mode.hash(state);
+        self.quote_char.hash(state);
         self.comment_marker.hash(state);
         self.escape_char.hash(state);
-        self.ignore_surrounding_spaces.hash(state);
-        self.ignore_empty_lines.hash(state);
-        self.record_separator.hash(state);
         self.null_string.hash(state);
-        self.header_comments.hash(state);
-        self.header.hash(state);
-        self.skip_header_record.hash(state);
-        self.allow_missing_column_names.hash(state);
+        self.ignore_surrounding_spaces.hash(state);
         self.ignore_header_case.hash(state);
-        self.trim.hash(state);
-        self.trailing_delimiter.hash(state);
-        self.auto_flush.hash(state);
-        self.mutable_records.hash(state);
+        self.ignore_empty_lines.hash(state);
+        self.skip_header_record.hash(state);
+        self.record_separator.hash(state);
+        self.header.hash(state);
     }
 }
 
@@ -389,7 +406,16 @@ impl CSVFormat {
             write!(out, "{}", self.delimiter)?;
         }
         if object_is_null {
-            write!(out, "{}", value)?;
+            // Java pre-quotes null as quoteChar+nullString+quoteChar when quoteMode==ALL
+            if self.quote_mode == Some(QuoteMode::All) {
+                if let Some(qc) = self.quote_char {
+                    write!(out, "{}{}{}", qc, value, qc)?;
+                } else {
+                    write!(out, "{}", value)?;
+                }
+            } else {
+                write!(out, "{}", value)?;
+            }
         } else if self.is_quote_character_set() {
             self.print_and_quote_inner(value, out, new_record, object_is_number)?;
         } else if self.is_escape_character_set() {
